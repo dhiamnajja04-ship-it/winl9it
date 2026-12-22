@@ -10,11 +10,13 @@ const matchRoutes = require('./routes/match.routes');
 const feedbackRoutes = require('./routes/feedback.routes');
 const postRoutes = require('./routes/post.routes');
 const errorHandler = require('./middlewares/errorHandler');
+const gatewayIdentity = require('./middlewares/gatewayIdentity');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use(gatewayIdentity); // X-User-Id (gateway) remplace userId / authorId envoyés par le client
 
 // Nom de l'instance qui a répondu : permet de vérifier que la gateway répartit les requêtes
 app.use((req, res, next) => {

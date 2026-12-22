@@ -52,6 +52,10 @@ services:
 
   gateway:
     build: ./gateway
+    # JWT_SECRET et limite de requêtes : lus dans gateway/.env (jamais commité, jamais copié dans l'image)
+    env_file:
+      - ./gateway/.env
+    # environment est prioritaire sur env_file : les valeurs Docker remplacent celles du .env local
     environment:
       PORT: 3000
       CONSUL_HOST: consul

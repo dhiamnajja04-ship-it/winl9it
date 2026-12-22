@@ -1,2 +1,4 @@
 node_modules/
 .env
+# Tokens de test générés par « npm run token -- --postman »
+postman/tokens.postman_globals.json

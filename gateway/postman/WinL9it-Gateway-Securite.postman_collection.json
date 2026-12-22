@@ -1,0 +1,971 @@
+{
+  "info": {
+    "name": "WinL9it — API Gateway (sécurité)",
+    "description": "Tests de sécurité de la gateway (port 3000) : lecture publique, JWT (401), rôles (403), routes (404), identité X-User-Id, limite de requêtes (429), service arrêté (503).\n\nTokens : `npm run token -- --postman` dans gateway/, puis `-g postman/tokens.postman_globals.json`.\nDossiers 1 à 4 : pile normale. Dossier 5 : gateway avec RATE_LIMIT_MAX bas. Dossier 6 : matching-service arrêté.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gw",
+      "value": "http://localhost:3000"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Lecture publique et routes",
+      "item": [
+        {
+          "name": "GET /health → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Gateway UP, au moins 1 instance saine\", () => {",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.service).to.eql(\"api-gateway\");",
+                  "  pm.expect(j.services[\"matching-service\"]).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/health"
+          }
+        },
+        {
+          "name": "GET sans token → 200 (lecture publique)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Réponse du service\", () => pm.expect(pm.response.json().success).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches?limit=1"
+          }
+        },
+        {
+          "name": "Route inconnue → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message : Route introuvable\", () => pm.expect(pm.response.json().message).to.include(\"Route introuvable\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/inconnu"
+          }
+        },
+        {
+          "name": "POST sur une route inconnue → 404 (et non 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "url": "{{gw}}/api/inconnu"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. JWT — 401",
+      "item": [
+        {
+          "name": "POST sans token → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message : Token manquant\", () => pm.expect(pm.response.json().message).to.include(\"Token manquant\"));",
+                  "pm.test(\"En-tête WWW-Authenticate: Bearer\", () => pm.response.to.have.header(\"WWW-Authenticate\", \"Bearer\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-401-L\",\n  \"foundItemId\": \"GW-401-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "POST token invalide (mauvaise signature) → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message : Token invalide\", () => pm.expect(pm.response.json().message).to.include(\"Token invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_invalid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-401-L\",\n  \"foundItemId\": \"GW-401-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "POST token expiré → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message : Token expiré\", () => pm.expect(pm.response.json().message).to.include(\"Token expiré\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_expired}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-401-L\",\n  \"foundItemId\": \"GW-401-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "POST token mal formé → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message : Token invalide\", () => pm.expect(pm.response.json().message).to.include(\"Token invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer pas-un-jwt"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-401-L\",\n  \"foundItemId\": \"GW-401-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "POST token non signé « alg: none » se disant ADMIN → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Message : Token invalide\", () => pm.expect(pm.response.json().message).to.include(\"Token invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJBRE1JTi0wMDEiLCJyb2xlIjoiQURNSU4iLCJleHAiOjQxMDI0NDQ4MDB9."
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-401-L\",\n  \"foundItemId\": \"GW-401-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Rôles — 403",
+      "item": [
+        {
+          "name": "0. Nettoyer les anciennes données de test GW-*",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.response.json().data.forEach((m) => pm.sendRequest({",
+                  "  url: pm.collectionVariables.get(\"gw\") + \"/api/matches/\" + m._id, method: \"DELETE\",",
+                  "  header: { Authorization: \"Bearer \" + pm.variables.get(\"token_ADMIN\") },",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches?q=GW-&limit=100"
+          }
+        },
+        {
+          "name": "USER crée une correspondance → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"gwMatch\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-ROLE-L\",\n  \"foundItemId\": \"GW-ROLE-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "USER supprime la correspondance → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : MODERATOR\", () => pm.expect(pm.response.json().message).to.include(\"MODERATOR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "USER avec de faux en-têtes X-User-Role: ADMIN → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "ADMIN"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "ADMIN-001"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "USER en majuscules /API/MATCHES/:id → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/API/MATCHES/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "USER avec « // » /api/matches//:id → 400 (contournement refusé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Chemin invalide\", () => pm.expect(pm.response.json().message).to.include(\"Chemin invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches//{{gwMatch}}"
+          }
+        },
+        {
+          "name": "La correspondance existe toujours",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "MODERATOR supprime → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "ADMIN crée une correspondance → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"gwMatch2\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-ROLE2-L\",\n  \"foundItemId\": \"GW-ROLE2-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "ADMIN supprime → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwMatch2}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Identité (X-User-Id)",
+      "item": [
+        {
+          "name": "ADMIN crée une correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"idMatch\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-ID-L\",\n  \"foundItemId\": \"GW-ID-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "ADMIN la confirme",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{idMatch}}/status"
+          }
+        },
+        {
+          "name": "USER-001 publie avec un faux X-User-Id et un faux authorId → auteur USER-001",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"authorId = USER-001 (ni PIRATE-999, ni ADMIN-999)\", () => pm.expect(pm.response.json().data.authorId).to.eql(\"USER-001\"));",
+                  "pm.collectionVariables.set(\"idPost\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "ADMIN-999"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{idMatch}}\",\n  \"authorId\": \"PIRATE-999\",\n  \"title\": \"Test identité via la gateway\",\n  \"content\": \"Publication créée avec le token de USER-001.\"\n}"
+            },
+            "url": "{{gw}}/api/posts"
+          }
+        },
+        {
+          "name": "USER-001 publie la publication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{idPost}}/publish"
+          }
+        },
+        {
+          "name": "USER-001 commente en se faisant passer pour USER-002 → auteur USER-001",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"authorId du commentaire = USER-001\", () => pm.expect(pm.response.json().data.authorId).to.eql(\"USER-001\"));",
+                  "pm.collectionVariables.set(\"idComment\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"authorId\": \"USER-002\",\n  \"content\": \"Commentaire de USER-001\"\n}"
+            },
+            "url": "{{gw}}/api/posts/{{idPost}}/comments"
+          }
+        },
+        {
+          "name": "USER-002 supprime le commentaire de USER-001 (?authorId=USER-001) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{idPost}}/comments/{{idComment}}?authorId=USER-001"
+          }
+        },
+        {
+          "name": "USER-002 avec un faux X-User-Id: USER-001 → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{idPost}}/comments/{{idComment}}?authorId=USER-001"
+          }
+        },
+        {
+          "name": "USER-001 supprime son propre commentaire → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{idPost}}/comments/{{idComment}}?authorId=USER-001"
+          }
+        },
+        {
+          "name": "USER-002 donne un avis au nom de USER-001 → avis enregistré pour USER-002",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"userId = USER-002\", () => pm.expect(pm.response.json().data.userId).to.eql(\"USER-002\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{idMatch}}\",\n  \"userId\": \"USER-001\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{gw}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "USER-002 aime au nom de USER-001 → j'aime de USER-002",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"likes = [USER-002]\", () => pm.expect(pm.response.json().data.likes).to.eql([\"USER-002\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"USER-001\"\n}"
+            },
+            "url": "{{gw}}/api/posts/{{idPost}}/like"
+          }
+        },
+        {
+          "name": "Nettoyage : ADMIN supprime la correspondance (et sa publication)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{idMatch}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Limite de requêtes (429) — RATE_LIMIT_MAX bas",
+      "item": [
+        {
+          "name": "GET répété jusqu'au 429",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const count = Number(pm.collectionVariables.get(\"rlCount\") || 0) + 1;",
+                  "pm.collectionVariables.set(\"rlCount\", count);",
+                  "if (pm.response.code === 429) {",
+                  "  pm.collectionVariables.set(\"rlCount\", 0);",
+                  "  pm.test(`429 reçu à la requête n° ${count}`, () => pm.response.to.have.status(429));",
+                  "  pm.test(\"En-tête Retry-After\", () => pm.response.to.have.header(\"Retry-After\"));",
+                  "  pm.test(\"Message JSON\", () => pm.expect(pm.response.json().message).to.include(\"Trop de requêtes\"));",
+                  "} else if (count < 50) {",
+                  "  postman.setNextRequest(pm.info.requestName); // on recommence la même requête",
+                  "} else {",
+                  "  pm.test(\"429 reçu avant 50 requêtes (RATE_LIMIT_MAX bas ?)\", () => pm.expect.fail(\"aucun 429 après 50 requêtes\"));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches?limit=1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Service arrêté (503) — matching-service arrêté",
+      "item": [
+        {
+          "name": "GET → 503",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"Message : Aucune instance saine\", () => pm.expect(pm.response.json().message).to.include(\"Aucune instance saine\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "POST avec token valide → 503",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"Message : Aucune instance saine\", () => pm.expect(pm.response.json().message).to.include(\"Aucune instance saine\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-503-L\",\n  \"foundItemId\": \"GW-503-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        }
+      ]
+    }
+  ]
+}

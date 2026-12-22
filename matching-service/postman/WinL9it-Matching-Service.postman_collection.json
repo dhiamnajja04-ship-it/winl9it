@@ -80,7 +80,7 @@
                   "  if (err) return;",
                   "  res.json().data",
                   "    .filter((m) => m.lostItemId === \"LOST-001\" && m.foundItemId === \"FOUND-001\")",
-                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\" }));",
+                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\", header: { Authorization: \"Bearer \" + (pm.variables.get(\"token_default\") || \"\") } }));",
                   "});"
                 ]
               }
@@ -428,7 +428,7 @@
                   "  if (err) return;",
                   "  res.json().data",
                   "    .filter((m) => m.lostItemId === \"LOST-002\" && m.foundItemId === \"FOUND-002\")",
-                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\" }));",
+                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\", header: { Authorization: \"Bearer \" + (pm.variables.get(\"token_default\") || \"\") } }));",
                   "});"
                 ]
               }
@@ -4337,6 +4337,34 @@
           ]
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Via l'API Gateway (port 3000) : ajoute le token JWT de l'utilisateur de la requête",
+          "// (userId / authorId du corps ou de l'URL), sinon le token par défaut (ADMIN).",
+          "// Les tokens viennent de gateway/postman/tokens.postman_globals.json (npm run token -- --postman).",
+          "// Sans ces tokens (service seul sur le port 3004), ce script ne fait rien.",
+          "const fallback = pm.variables.get(\"token_default\");",
+          "if (fallback && !pm.request.headers.has(\"Authorization\")) {",
+          "  let user;",
+          "  try {",
+          "    const body = JSON.parse(pm.variables.replaceIn((pm.request.body && pm.request.body.raw) || \"{}\"));",
+          "    user = body.userId || body.authorId;",
+          "  } catch (e) {}",
+          "  if (!user) {",
+          "    const param = pm.request.url.query.find((p) => p.key === \"userId\" || p.key === \"authorId\");",
+          "    user = param && pm.variables.replaceIn(param.value);",
+          "  }",
+          "  const token = (user && pm.variables.get(\"token_\" + user)) || fallback;",
+          "  pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + token });",
+          "}"
+        ]
+      }
     }
   ]
 }

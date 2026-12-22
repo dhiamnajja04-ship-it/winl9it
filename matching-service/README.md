@@ -163,6 +163,14 @@ docker compose down                       # arrêt, données conservées
 La base Docker est séparée de la base locale : `mongodb://localhost:27020` dans MongoDB Compass.
 Pour la remplir : `npm run seed`.
 
+## Identité transmise par l'API Gateway
+
+Derrière la gateway ([`../gateway/`](../gateway/)), l'utilisateur est celui du token JWT : la gateway envoie
+l'en-tête `X-User-Id` (et supprime celui que le client aurait mis). Quand cet en-tête est présent, il
+**remplace** les `userId` / `authorId` envoyés par le client — avis, publications, j'aime, commentaires
+(y compris `?authorId=` pour supprimer un commentaire). Personne ne peut donc agir au nom d'un autre.
+Sans cet en-tête (service seul sur le port 3004), rien ne change. Voir [`src/middlewares/gatewayIdentity.js`](src/middlewares/gatewayIdentity.js).
+
 ## Données de démonstration et vérification de la base
 
 ```bash
@@ -186,6 +194,11 @@ npm run check-db          # vérifie l'intégrité des données directement dans
 3. Lancer les requêtes dans l'ordre (ou **Run collection**).
    La requête « Ajouter » enregistre automatiquement l'id créé dans `{{matchId}}`,
    réutilisé par Rechercher / Modifier / Supprimer.
+
+**À travers la gateway** (`baseUrl=http://localhost:3000`) : un script au niveau de la collection ajoute le
+token de l'utilisateur de chaque requête (tokens créés par `npm run token -- --postman` dans `gateway/`).
+Sans ces tokens, il ne fait rien : la collection fonctionne toujours telle quelle sur le port 3004.
+Commandes : voir [gateway/README.md](../gateway/README.md#tester).
 
 ### Endpoints
 

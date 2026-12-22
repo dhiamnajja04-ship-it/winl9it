@@ -1,8 +1,8 @@
 # WinL9it — API Gateway
 
 Point d'entrée **unique** de WinL9it (port **3000**). Responsable : **Dhia Eddine Mnajja**.
-Le client n'appelle qu'une adresse ; la gateway trouve le bon microservice grâce à **Consul**
-et lui transmet la requête. **Aucune adresse de service n'est écrite en dur.**
+Le client n'appelle qu'une adresse ; la gateway contrôle la requête (limite, JWT, rôle), trouve
+le bon microservice grâce à **Consul** et lui transmet la requête. **Aucune adresse de service n'est écrite en dur.**
 
 ```
 Client ──► Gateway :3000 ──(1) instances saines de « matching-service » ?──► Consul :8500
@@ -12,20 +12,64 @@ Client ──► Gateway :3000 ──(1) instances saines de « matching-service
 
 ## Fonctionnement
 
-1. La requête arrive, par exemple `POST /api/matches`.
-2. La **table des routes** ([`src/routes.js`](src/routes.js)) donne le nom du service : `/api/matches` → `matching-service`.
-3. La gateway demande à Consul les instances **saines** de ce service (check `passing`).
-4. Elle en choisit une **à tour de rôle** (round-robin) et lui transmet la requête telle quelle (méthode, en-têtes, corps).
+Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
+
+1. **Journal** : une ligne par requête (date, IP, méthode, URL, code, durée, instance).
+2. **Limite de requêtes** par IP → `429`.
+3. **Route connue ?** ([`src/routes.js`](src/routes.js)) : `/api/matches` → `matching-service`, sinon `404`.
+4. **JWT** : lecture publique, écriture avec un token valide → `401` ; rôle → `403`.
+5. **Consul** : instances **saines** du service, une à tour de rôle (round-robin) → `503` s'il n'y en a aucune.
+6. **Proxy** : la requête est transmise telle quelle (méthode, en-têtes, corps) → `502` si l'instance ne répond pas.
 
 | Situation | Réponse |
 |---|---|
+| Plus de `RATE_LIMIT_MAX` requêtes par fenêtre, pour une même IP | **429** (+ `Retry-After`) |
+| Chemin contenant `//` | **400** |
 | Route inconnue | **404** |
-| Aucune instance saine (service arrêté, en panne, base coupée) | **503** |
-| Consul injoignable | **503** |
+| Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
+| `DELETE /api/matches/:id` par un `USER` | **403** |
+| Aucune instance saine, ou Consul injoignable | **503** |
 | Instance choisie mais injoignable (tuée brutalement) | **502** |
 
 **Pourquoi pas de `express.json()` ?** La gateway ne lit pas le corps des requêtes : elle le transmet.
 S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / PUT resteraient bloqués.
+
+## Sécurité
+
+**JWT (HS256)** — contenu `{ sub, role, exp }`, rôles `USER`, `MODERATOR`, `ADMIN`.
+
+- `GET` : public. `POST`, `PUT`, `PATCH`, `DELETE` : en-tête `Authorization: Bearer <token>` obligatoire.
+- `DELETE /api/matches/:id` : réservé à `MODERATOR` et `ADMIN`.
+- Seul l'algorithme `HS256` est accepté (un token « `alg: none` » est refusé) ; un token sans `exp` est refusé.
+- `JWT_SECRET` est lu dans `.env` (jamais commité, jamais copié dans l'image Docker). **Sans secret, ou avec
+  moins de 32 caractères, la gateway refuse de démarrer.** Le User Service devra signer avec le même secret.
+
+**Identité** — la gateway **supprime** les en-têtes `X-User-Id` et `X-User-Role` envoyés par le client, puis
+les écrit à partir du token vérifié. matching-service remplace alors les `userId` / `authorId` envoyés par le
+client par `X-User-Id` : personne ne peut donner un avis, publier, aimer ou commenter au nom d'un autre,
+ni supprimer le commentaire d'un autre.
+
+**Limite de requêtes** — `RATE_LIMIT_MAX` requêtes par fenêtre de `RATE_LIMIT_WINDOW_S` secondes et par IP
+(500 / 60 s par défaut, assez pour newman). L'IP est celle de la connexion : un faux `X-Forwarded-For` ne change rien.
+
+**Journal** — exemple :
+
+```
+2026-12-22T18:02:47.609Z  172.18.0.1  GET  /api/matches?limit=2  200  34ms  f31a70e7f4fc:3004
+2026-12-22T18:02:47.768Z  172.18.0.1  POST  /api/feedbacks  401  1ms  -
+2026-12-22T18:02:54.909Z  172.18.0.1  GET  /api/matches?limit=1  502  5012ms  f31a70e7f4fc:3004  EAI_AGAIN
+```
+
+Le token n'est jamais écrit (un `token=` dans l'URL est masqué par `***`).
+
+### Tokens de test (en attendant le User Service)
+
+```bash
+cd gateway
+npm run token                # un token par rôle : USER (USER-001), MODERATOR (MOD-001), ADMIN (ADMIN-001), valables 2 h
+npm run token -- --expired   # les mêmes, déjà expirés
+npm run token -- --postman   # postman/tokens.postman_globals.json pour newman (jamais commité)
+```
 
 ## Ajouter un service
 
@@ -42,59 +86,67 @@ Le service doit s'inscrire dans Consul **sous ce nom**, avec un check `/health`.
 **Avec Docker** (à la racine du dépôt) : Consul + MongoDB + matching-service + gateway.
 
 ```bash
+copy gateway\.env.example gateway\.env      # puis remplir JWT_SECRET (commande dans le fichier)
 docker compose up -d --build
 docker compose up -d --scale matching-service=2   # deux instances de matching-service
-docker compose ps
-docker compose logs -f gateway
+docker compose logs -f gateway                    # le journal
+docker compose exec matching-service npm run seed # données de démonstration (directement sur le service)
 docker compose down                               # arrêt, données conservées
 ```
 
 Seule la gateway est publiée sur le PC (port 3000) : comme matching-service n'a pas de port fixe,
-on peut en lancer plusieurs. Pour l'interface web sur le port 3004, utiliser `matching-service/`
-seul (`npm run dev` ou son `docker-compose.yml`).
+on peut en lancer plusieurs, et on ne peut pas contourner la sécurité en appelant le service directement.
 
-**En local** (Consul et les services lancés sur le PC, adresses `127.0.0.1`) :
-
-```bash
-cd gateway
-npm install
-copy .env.example .env      # PORT=3000, CONSUL_HOST=127.0.0.1, CONSUL_PORT=8500
-npm run dev
-```
+**En local** (Consul et les services lancés sur le PC, adresses `127.0.0.1`) : `npm install`, `.env` comme ci-dessus, `npm run dev`.
 
 ## Tester
 
 ```bash
-curl http://localhost:3000/health          # {"status":"UP","consul":"UP","services":{"matching-service":1}}
-curl -i http://localhost:3000/api/matches  # en-tête X-Instance = instance qui a répondu
+cd gateway
+npm run token -- --postman
 
-cd matching-service
-npx newman run postman/WinL9it-Matching-Service.postman_collection.json -e postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000
+# Sécurité : 200, 401, 403, 404, identité (30 requêtes, 45 assertions)
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)"
+
+# 429 : relancer la gateway avec RATE_LIMIT_MAX=5 dans gateway/.env (docker compose up -d gateway), puis
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "5. Limite de requêtes (429) — RATE_LIMIT_MAX bas"
+
+# 503 : docker compose stop matching-service, puis
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "6. Service arrêté (503) — matching-service arrêté"
+
+# Toute la collection du Matching Service à travers la gateway (un token par utilisateur des tests)
+cd ../matching-service
+npx newman run postman/WinL9it-Matching-Service.postman_collection.json -e postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000 -g ../gateway/postman/tokens.postman_globals.json
 ```
-
-Données de démonstration via la gateway : `PORT=3000 npm run seed` dans `matching-service/`
-(PowerShell : `$env:PORT=3000; npm run seed`).
 
 **Limite connue** : après un `docker kill`, Consul met jusqu'à 10 s (intervalle du check) à voir
 que l'instance est morte ; pendant ce temps, les requêtes qui lui sont envoyées reçoivent un 502.
 Un arrêt propre (`docker compose stop`) donne tout de suite un 503, car l'instance se désinscrit.
 
-## Variables
+## Variables (`.env`)
 
 | Variable | En local | En Docker |
 |---|---|---|
 | `PORT` | `3000` | `3000` |
 | `CONSUL_HOST` | `127.0.0.1` | `consul` |
 | `CONSUL_PORT` | `8500` | `8500` |
+| `JWT_SECRET` | 32 caractères minimum | idem (lu dans `gateway/.env`) |
+| `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_S` | `500` / `60` | idem |
 
 ## Structure
 
 ```
 gateway/
 ├── Dockerfile · .dockerignore · .env.example
+├── scripts/token.js            # Tokens de test (un par rôle)
+├── postman/                    # Tests de sécurité (200, 400, 401, 403, 404, 429, 503, identité)
 └── src/
-    ├── server.js          # Démarrage + arrêt propre
-    ├── app.js             # /health, proxy, 404 / 502 / 503
-    ├── routes.js          # Table des routes : préfixe → service Consul
-    └── config/consul.js   # Instances saines + round-robin
+    ├── server.js               # Démarrage (refus sans JWT_SECRET) + arrêt propre
+    ├── app.js                  # Ordre des contrôles, proxy, 404 / 502 / 503
+    ├── routes.js               # Table des routes : préfixe → service Consul
+    ├── config/consul.js        # Instances saines + round-robin
+    └── middlewares/
+        ├── logger.js           # Une ligne par requête
+        ├── rateLimit.js        # 429 par IP
+        └── auth.js             # JWT (401), rôles (403), en-têtes d'identité
 ```

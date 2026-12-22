@@ -2,12 +2,25 @@ const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const routes = require('./routes');
 const { healthyInstances, pickInstance } = require('./config/consul');
+const logger = require('./middlewares/logger');
+const rateLimiter = require('./middlewares/rateLimit');
+const { authenticate, requireRole } = require('./middlewares/auth');
 
 const app = express();
 
 // ⚠️ Pas de express.json() avant le proxy : la gateway ne lit pas le corps des requêtes,
 // elle le transmet tel quel. S'il était déjà lu, le proxy n'aurait plus rien à envoyer
 // et les POST / PUT resteraient bloqués.
+
+app.use(logger); // en premier : même les réponses 401, 404 et 429 sont journalisées
+app.use(rateLimiter); // 429 au-delà du seuil, par IP
+
+// Chemin contenant « // » refusé : le proxy fusionne « // » en « / », donc la gateway et le service
+// ne verraient pas le même chemin (DELETE /api/matches//:id échappait à la règle des rôles)
+app.use((req, res, next) => {
+  if (req.path.includes('//')) return res.status(400).json({ success: false, message: 'Chemin invalide (« // »)' });
+  next();
+});
 
 // Health check de la gateway : Consul répond-il, et combien d'instances saines par service ?
 app.get('/health', async (req, res) => {
@@ -28,14 +41,20 @@ const proxy = createProxyMiddleware({
   router: (req) => req.target,
   changeOrigin: true,
   proxyTimeout: 10000, // un service qui ne répond pas en 10 s → 502
-  logLevel: 'warn',
+  logLevel: 'silent', // pas de lignes [HPM] : le middleware logger écrit déjà une ligne par requête
   // Instance choisie mais injoignable (tuée brutalement, plantée…) : 502 Bad Gateway
   onError: (err, req, res) => {
-    console.error(`❌ ${req.method} ${req.originalUrl} → ${req.target} : ${err.code || err.message}`);
+    req.proxyError = err.code || err.message; // affiché au bout de la ligne de journal
     if (res.headersSent) return res.end();
-    res.status(502).json({ success: false, message: `Le service ne répond pas (${err.code || err.message})` });
+    res.status(502).json({ success: false, message: `Le service ne répond pas (${req.proxyError})` });
   },
 });
+
+// Sécurité, sur les routes connues seulement (une route inconnue reste un 404) :
+// lecture publique, écriture avec un token valide
+app.use(routes.map((r) => r.prefix), authenticate);
+// Supprimer une correspondance : réservé aux modérateurs et administrateurs
+app.delete('/api/matches/:id', requireRole('MODERATOR', 'ADMIN'));
 
 // Pour chaque route : trouver une instance saine dans Consul, puis transmettre la requête
 for (const { prefix, service } of routes) {
@@ -51,7 +70,8 @@ for (const { prefix, service } of routes) {
       if (!instance) {
         return res.status(503).json({ success: false, message: `Aucune instance saine de ${service}` });
       }
-      req.target = `http://${instance.address}:${instance.port}`;
+      req.instance = `${instance.address}:${instance.port}`;
+      req.target = `http://${req.instance}`;
       next();
     },
     proxy

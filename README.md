@@ -84,13 +84,23 @@ Point d'entrée unique : la gateway demande à **Consul** les instances saines d
 instance saine · `502` instance injoignable. Routes actuelles : `/api/matches`, `/api/feedbacks`,
 `/api/posts` → `matching-service`.
 
+**Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
+publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) · la gateway
+transmet l'utilisateur du token aux services dans `X-User-Id` et `X-User-Role`.
+
 ```bash
+copy gateway\.env.example gateway\.env            # puis remplir JWT_SECRET (sans secret, la gateway ne démarre pas)
 docker compose up -d --build                      # à la racine : Consul + MongoDB + matching-service + gateway
 docker compose up -d --scale matching-service=2   # deux instances
 ```
 
 **Pour brancher votre service sur la gateway** : inscrivez-le dans Consul (nom du service + check
 `/health`), puis donnez à Dhia le préfixe d'URL et le nom Consul à ajouter dans `gateway/src/routes.js`.
+Derrière la gateway, lisez l'utilisateur dans les en-têtes `X-User-Id` et `X-User-Role` (jamais dans le corps).
+
+**User Service (Adem)** : les tokens doivent être signés en **HS256** avec le même `JWT_SECRET` que la
+gateway, contenu `{ sub: <id utilisateur>, role: "USER" | "MODERATOR" | "ADMIN", exp: <date d'expiration> }`.
+En attendant : `npm run token` dans `gateway/` crée un token de test par rôle.
 
 ---
 
