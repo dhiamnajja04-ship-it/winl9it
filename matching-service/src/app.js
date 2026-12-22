@@ -1,6 +1,7 @@
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const mongoose = require('mongoose');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./docs/swagger.json');
 
@@ -17,10 +18,15 @@ app.use(express.json());
 // Interface web : ajout / recherche par id / modification / suppression
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
-// Health check (utile pour l'API Gateway et Docker)
-app.get('/health', (req, res) =>
-  res.json({ service: 'matching-service', status: 'UP', timestamp: new Date().toISOString() })
-);
+// Health check appelé par Consul et Docker : 200 si MongoDB répond, 503 sinon
+app.get('/health', (req, res) => {
+  const up = mongoose.connection.readyState === 1;
+  res.status(up ? 200 : 503).json({
+    service: 'matching-service',
+    status: up ? 'UP' : 'DOWN',
+    timestamp: new Date().toISOString(),
+  });
+});
 
 app.use('/api/matches', matchRoutes);
 app.use('/api/feedbacks', feedbackRoutes);

@@ -1,16 +1,34 @@
 require('dotenv').config();
+const mongoose = require('mongoose');
 const app = require('./app');
 const connectDB = require('./config/db');
+const { register, deregister } = require('./config/consul');
 
-const PORT = process.env.PORT || 3004;
+const PORT = Number(process.env.PORT || 3004);
 
 connectDB()
   .then(() => {
-    app.listen(PORT, () => {
+    // 0.0.0.0 : indispensable pour être joignable depuis les autres conteneurs
+    const server = app.listen(PORT, '0.0.0.0', async () => {
       console.log(`🚀 Matching Service démarré sur http://localhost:${PORT}`);
       console.log(`🖥️  Interface : http://localhost:${PORT}`);
       console.log(`📘 Swagger   : http://localhost:${PORT}/api-docs`);
+      await register(PORT);
     });
+
+    // Arrêt propre (Ctrl+C ou docker compose down)
+    let stopping = false;
+    const shutdown = async () => {
+      if (stopping) return;
+      stopping = true;
+      setTimeout(() => process.exit(1), 5000).unref(); // sécurité si l'arrêt se bloque
+      await deregister();
+      server.close();
+      await mongoose.disconnect();
+      process.exit(0);
+    };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
   })
   .catch((err) => {
     console.error('❌ Connexion MongoDB impossible :', err.message);

@@ -1,0 +1,55 @@
+# Matching Service seul : Consul + MongoDB + matching-service
+#   docker compose up -d --build
+name: winl9it-matching
+
+services:
+  consul:
+    image: hashicorp/consul:1.21
+    command: agent -dev -client=0.0.0.0
+    ports:
+      - "8500:8500"
+    networks:
+      - micro-net
+
+  mongo-matching:
+    image: mongo:8
+    # Port 27020 côté PC : 27017 est déjà pris par le MongoDB installé sur Windows
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongo_matching_data:/data/db
+    networks:
+      - micro-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  matching-service:
+    build: .
+    environment:
+      PORT: 3004
+      MONGO_URI: mongodb://mongo-matching:27017/winl9it_matching_db
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      SERVICE_ADDRESS: matching-service
+    ports:
+      - "3004:3004"
+    # Temps laissé à l'arrêt propre (désinscription Consul 2 s max, sécurité à 5 s dans server.js)
+    # avant que Docker ne tue le processus
+    stop_grace_period: 10s
+    depends_on:
+      mongo-matching:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
+volumes:
+  mongo_matching_data:
+
+networks:
+  micro-net:
+    driver: bridge

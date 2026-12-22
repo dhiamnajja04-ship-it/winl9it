@@ -97,7 +97,7 @@ Les adresses sont dans [`public/services.json`](public/services.json) (ports 300
 
 ## Technologies (slide 8)
 
-Node.js · Express.js · MongoDB (Mongoose) · Swagger / OpenAPI · Postman
+Node.js · Express.js · MongoDB (Mongoose) · Consul · Docker · Swagger / OpenAPI · Postman
 
 ## Environnement de travail
 
@@ -114,6 +114,9 @@ npm run dev               # ou : npm start
 ```
 PORT=3004
 MONGO_URI=mongodb://localhost:27017/winl9it_matching_db
+CONSUL_HOST=127.0.0.1
+CONSUL_PORT=8500
+SERVICE_ADDRESS=127.0.0.1
 ```
 
 | URL | Rôle |
@@ -121,6 +124,41 @@ MONGO_URI=mongodb://localhost:27017/winl9it_matching_db
 | http://localhost:3004 | Interface web (ajout, recherche, modification, suppression) |
 | http://localhost:3004/api-docs | Documentation Swagger |
 | http://localhost:3004/health | Health check |
+
+## Consul (service de découverte)
+
+Au démarrage, le service s'enregistre dans Consul sous le nom `matching-service` ; à l'arrêt
+(Ctrl+C ou `docker compose down`), il se désenregistre. Consul appelle `/health` toutes les 10 s
+(`200` si MongoDB répond, `503` sinon) ; une instance en panne depuis 1 minute est retirée du registre.
+
+**Toutes les 30 s**, le service vérifie qu'il est toujours inscrit et se réinscrit s'il a disparu
+(Consul redémarré, ou instance retirée après une longue panne de MongoDB). Si Consul est éteint,
+le service fonctionne quand même et réessaie 30 s plus tard.
+
+```bash
+consul agent -dev         # terminal 1, puis http://localhost:8500
+npm run dev               # terminal 2
+```
+
+| Variable | En local | En Docker |
+|---|---|---|
+| `CONSUL_HOST` | `127.0.0.1` | `consul` |
+| `CONSUL_PORT` | `8500` | `8500` |
+| `SERVICE_ADDRESS` | `127.0.0.1` | `matching-service` |
+
+## Docker
+
+Arrêter d'abord `npm run dev` et `consul agent -dev` (ports 3004 et 8500 déjà utilisés).
+
+```bash
+docker compose up -d --build              # Consul + MongoDB + matching-service
+docker compose ps
+docker compose logs -f matching-service
+docker compose down                       # arrêt, données conservées
+```
+
+La base Docker est séparée de la base locale : `mongodb://localhost:27020` dans MongoDB Compass.
+Pour la remplir : `npm run seed`.
 
 ## Données de démonstration et vérification de la base
 
@@ -186,18 +224,21 @@ Exemple de corps pour l'ajout :
 ```
 → score = 100×0,3 + 85×0,3 + 90×0,2 + 75×0,2 = **88,5**
 
-Codes d'erreur : `400` données ou id invalides · `404` introuvable · `409` doublon ou règle métier non respectée.
+Codes d'erreur : `400` données ou id invalides · `404` introuvable · `409` doublon ou règle métier non respectée
+· `503` base MongoDB injoignable (réponse en 5 s au maximum).
 
 ## Structure
 
 ```
 matching-service/
 ├── public/index.html          # Interface web CRUD
+├── Dockerfile · .dockerignore · docker-compose.yml
 ├── postman/                   # Collection + environnement Postman
 └── src/
     ├── server.js              # Démarrage + connexion MongoDB
     ├── app.js                 # Express, routes, Swagger
     ├── config/db.js
+    ├── config/consul.js       # Enregistrement dans Consul
     ├── models/                # Match, MatchFeedback, Post
     ├── controllers/           # CRUD + métier
     ├── routes/

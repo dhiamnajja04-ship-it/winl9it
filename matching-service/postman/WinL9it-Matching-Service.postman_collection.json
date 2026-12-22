@@ -70,6 +70,22 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Démo rejouable : supprime la paire LOST-001 / FOUND-001 si elle existe déjà (sinon 409)",
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "pm.sendRequest(base + \"/api/matches?q=LOST-001\", (err, res) => {",
+                  "  if (err) return;",
+                  "  res.json().data",
+                  "    .filter((m) => m.lostItemId === \"LOST-001\" && m.foundItemId === \"FOUND-001\")",
+                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\" }));",
+                  "});"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -401,6 +417,22 @@
             }
           },
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Démo rejouable : supprime la paire LOST-002 / FOUND-002 si elle existe déjà (sinon 409)",
+                  "const base = pm.environment.get(\"baseUrl\");",
+                  "pm.sendRequest(base + \"/api/matches?q=LOST-002\", (err, res) => {",
+                  "  if (err) return;",
+                  "  res.json().data",
+                  "    .filter((m) => m.lostItemId === \"LOST-002\" && m.foundItemId === \"FOUND-002\")",
+                  "    .forEach((m) => pm.sendRequest({ url: base + \"/api/matches/\" + m._id, method: \"DELETE\" }));",
+                  "});"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
