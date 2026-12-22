@@ -92,7 +92,7 @@ auteur, `MODERATOR` ou `ADMIN` · la gateway transmet l'utilisateur du token aux
 
 ```bash
 copy gateway\.env.example gateway\.env            # puis remplir JWT_SECRET (sans secret, la gateway ne démarre pas)
-docker compose up -d --build                      # à la racine : Consul + MongoDB + matching-service + gateway
+docker compose up -d --build                      # à la racine : Consul + MongoDB + RabbitMQ + matching-service + gateway
 docker compose up -d --scale matching-service=2   # deux instances
 ```
 
@@ -103,6 +103,29 @@ Derrière la gateway, lisez l'utilisateur dans les en-têtes `X-User-Id` et `X-U
 **User Service (Adem)** : les tokens doivent être signés en **HS256** avec le même `JWT_SECRET` que la
 gateway, contenu `{ sub: <id utilisateur>, role: "USER" | "MODERATOR" | "ADMIN", exp: <date d'expiration> }`.
 En attendant : `npm run token` dans `gateway/` crée un token de test par rôle.
+
+### RabbitMQ — messages « objet publié » (pour Feres et Aymen)
+
+Quand un objet perdu ou retrouvé est publié, votre service envoie un message ; le Matching Service garde une
+copie minimale de l'objet et crée tout seul les correspondances `PROPOSÉ` (score ≥ 50).
+Interface web de RabbitMQ : http://localhost:15672 (`winl9it` / `winl9it`, développement).
+
+| | |
+|---|---|
+| Exchange | `winl9it.events`, type **topic**, **durable** |
+| Clé de routage | **Lost Item Service (Feres)** : `lost-item.created` · **Found Item Service (Aymen)** : `found-item.created` |
+| Message | JSON, persistant (`persistent: true`) |
+
+```json
+{ "id": "LOST-42", "category": "Électronique", "description": "iPhone 14 noir avec coque rouge",
+  "location": { "lat": 36.8992, "lng": 10.1894 }, "date": "2026-12-20", "userId": "USER-001" }
+```
+
+`category` : `Accessoires`, `Clés`, `Électronique`, `Documents`, `Vêtements`, `Portefeuille` ou `Autre` ·
+`date` au format ISO · `userId` = auteur de l'annonce. Un message invalide est mis de côté dans la file
+`matching-service.items.errors` avec la raison. Règles de chaque champ et code d'envoi (Node.js) :
+[matching-service/README.md → RabbitMQ](matching-service/README.md#rabbitmq--correspondances-automatiques).
+En attendant vos services : `npm run simulate` dans `matching-service/`.
 
 ---
 

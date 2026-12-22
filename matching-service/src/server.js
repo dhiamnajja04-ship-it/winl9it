@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const app = require('./app');
 const connectDB = require('./config/db');
 const { register, deregister } = require('./config/consul');
+const rabbitmq = require('./config/rabbitmq');
+const { handleItemMessage } = require('./messaging/itemEvents');
 
 const PORT = Number(process.env.PORT || 3004);
 
@@ -14,6 +16,8 @@ connectDB()
       console.log(`🖥️  Interface : http://localhost:${PORT}`);
       console.log(`📘 Swagger   : http://localhost:${PORT}/api-docs`);
       await register(PORT);
+      // Événements « objet perdu / retrouvé publié » : le service démarre même si RabbitMQ est éteint
+      await rabbitmq.start(handleItemMessage);
     });
 
     // Arrêt propre (Ctrl+C ou docker compose down)
@@ -23,6 +27,7 @@ connectDB()
       stopping = true;
       setTimeout(() => process.exit(1), 5000).unref(); // sécurité si l'arrêt se bloque
       await deregister();
+      await rabbitmq.stop(); // avant MongoDB : un message en cours de traitement retourne dans la file
       server.close();
       await mongoose.disconnect();
       process.exit(0);

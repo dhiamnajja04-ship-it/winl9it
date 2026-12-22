@@ -7,11 +7,13 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "seed": "node scripts/seed.js",
-    "check-db": "node scripts/check-db.js"
+    "check-db": "node scripts/check-db.js",
+    "simulate": "node scripts/simulate-items.js"
   },
   "author": "Dhia Eddine Mnajja",
   "license": "ISC",
   "dependencies": {
+    "amqplib": "^0.10.9",
     "consul": "^2.0.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",

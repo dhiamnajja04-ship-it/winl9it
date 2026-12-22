@@ -1,9 +1,9 @@
-# WinL9it — pile complète : Consul + MongoDB + Matching Service + API Gateway
+# WinL9it — pile complète : Consul + MongoDB + RabbitMQ + Matching Service + API Gateway
 #   docker compose up -d --build
 #   docker compose up -d --scale matching-service=2     → deux instances de matching-service
 #
 # Seule la gateway est publiée sur le PC (port 3000) : c'est le point d'entrée unique.
-# Arrêter d'abord matching-service/docker-compose.yml (ports 8500 et 27020 déjà utilisés).
+# Arrêter d'abord matching-service/docker-compose.yml (ports 8500, 27020, 5672 et 15672 déjà utilisés).
 name: winl9it
 
 services:
@@ -30,6 +30,28 @@ services:
       timeout: 5s
       retries: 5
 
+  # Événements entre services (exchange « winl9it.events ») · interface web : http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4-management
+    # Nom fixe : RabbitMQ range ses données par nom de nœud (rabbit@rabbitmq), elles survivent à une recréation
+    hostname: rabbitmq
+    environment:
+      # Identifiants de développement (le compte « guest » ne fonctionne que depuis le conteneur lui-même)
+      RABBITMQ_DEFAULT_USER: winl9it
+      RABBITMQ_DEFAULT_PASS: winl9it
+    ports:
+      - "5672:5672"     # AMQP (script de simulation, services lancés sur le PC)
+      - "15672:15672"   # interface web
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - micro-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   matching-service:
     build: ./matching-service
     environment:
@@ -39,6 +61,9 @@ services:
       CONSUL_PORT: 8500
       # Chaque instance s'annonce dans Consul avec son hostname (son propre check de santé)
       SERVICE_ADDRESS: hostname
+      RABBITMQ_URL: amqp://winl9it:winl9it@rabbitmq:5672
+      MATCH_THRESHOLD: 50
+    # Pas de depends_on rabbitmq : le service démarre même si RabbitMQ est éteint, et se connecte dès qu'il revient
     # Pas de « ports » : on passe par la gateway. Sans port fixe côté PC,
     # on peut lancer plusieurs instances (--scale matching-service=2)
     stop_grace_period: 10s
@@ -70,6 +95,7 @@ services:
 
 volumes:
   mongo_matching_data:
+  rabbitmq_data:
 
 networks:
   micro-net:

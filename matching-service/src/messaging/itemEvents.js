@@ -1,0 +1,106 @@
+const Item = require('../models/Item');
+const Match = require('../models/Match');
+const { computeCriteria, validateItem } = require('../utils/similarity');
+const { computeScore } = require('../utils/scoring');
+
+/**
+ * Traitement des messages « objet perdu publié » et « objet retrouvé publié » (RabbitMQ) :
+ *   1. vérifier le message ;
+ *   2. garder une copie minimale de l'objet ;
+ *   3. le comparer aux objets de l'autre type et de même catégorie (calcul de score existant) ;
+ *   4. créer une correspondance PROPOSÉ si le score atteint le seuil (MATCH_THRESHOLD, 50 par défaut).
+ * Un message reçu deux fois ne crée aucun doublon (index uniques sur la copie et sur la paire).
+ */
+const TYPES = { 'lost-item.created': 'LOST', 'found-item.created': 'FOUND' };
+const CATEGORIES = Match.schema.path('category').enumValues;
+const THRESHOLD = Number(process.env.MATCH_THRESHOLD || 50);
+
+/** Message impossible à traiter (il ira dans la file d'erreurs, sans bloquer les autres) */
+class InvalidMessage extends Error {}
+
+/** Lit et vérifie un message ; renvoie { type, item } ou lève InvalidMessage */
+function parseMessage(routingKey, content) {
+  const type = TYPES[routingKey];
+  if (!type) throw new InvalidMessage(`clé de routage inconnue : ${routingKey}`);
+
+  let data;
+  try {
+    data = JSON.parse(content.toString('utf8'));
+  } catch (err) {
+    throw new InvalidMessage('JSON invalide');
+  }
+  const errors = validateItem(data, 'message');
+  if (data && typeof data === 'object') {
+    if (data.id && typeof data.id !== 'string') errors.push('message.id doit être un texte');
+    if (data.category && !CATEGORIES.includes(data.category)) {
+      errors.push(`message.category inconnue (attendu : ${CATEGORIES.join(', ')})`);
+    }
+    if (typeof data.description === 'string' && data.description.length > 2000) errors.push('message.description trop longue (2000 max)');
+    if (typeof data.userId !== 'string' || !data.userId.trim()) errors.push('message.userId est obligatoire');
+  }
+  if (errors.length) throw new InvalidMessage(errors.join(' · '));
+
+  const { id, category, description, location, date, userId } = data;
+  return { type, item: { itemId: id, category, description, location: { lat: location.lat, lng: location.lng }, date: new Date(date), userId } };
+}
+
+/** Copie minimale (upsert) : un message reçu deux fois met à jour la même copie */
+async function saveCopy(type, item) {
+  const save = () => Item.updateOne({ type, itemId: item.itemId }, { $set: item }, { upsert: true, runValidators: true });
+  try {
+    await save();
+  } catch (err) {
+    if (err.code !== 11000) throw err;
+    await save(); // deux instances ont inséré la même copie au même moment : la 2e met à jour
+  }
+}
+
+/** Traite un message ; renvoie un résumé pour le journal */
+async function handleItemMessage(routingKey, content) {
+  const { type, item } = parseMessage(routingKey, content);
+
+  // Copie d'abord, comparaison ensuite : si un objet perdu et son objet retrouvé arrivent en même
+  // temps sur deux instances, au moins l'une des deux voit l'autre copie
+  await saveCopy(type, item);
+  const others = await Item.find({ type: type === 'LOST' ? 'FOUND' : 'LOST', category: item.category });
+
+  const summary = { routingKey, itemId: item.itemId, compared: others.length, created: [], belowThreshold: 0, skipped: 0 };
+  for (const other of others) {
+    const lost = type === 'LOST' ? item : other;
+    const found = type === 'LOST' ? other : item;
+    const { criteria, details } = computeCriteria(lost, found);
+    const score = computeScore(criteria);
+    if (score < THRESHOLD) {
+      summary.belowThreshold++;
+      continue;
+    }
+    // Règle métier : pas de nouvelle proposition sur un objet déjà confirmé ou restitué
+    const taken = await Match.exists({
+      status: { $in: ['CONFIRMÉ', 'RESTITUÉ'] },
+      $or: [{ lostItemId: lost.itemId }, { foundItemId: found.itemId }],
+    });
+    if (taken) {
+      summary.skipped++;
+      continue;
+    }
+    try {
+      const match = await Match.create({
+        lostItemId: lost.itemId,
+        foundItemId: found.itemId,
+        category: item.category,
+        criteria,
+        score,
+        notes: `Proposition automatique (${routingKey}) : ${details.distanceKm} km, ${details.ecartJours} j, mots communs : ${
+          details.motsCommuns.join(', ') || 'aucun'}`.slice(0, 500),
+        history: [{ from: null, to: 'PROPOSÉ', comment: `Création automatique (RabbitMQ, ${routingKey})` }],
+      });
+      summary.created.push({ id: String(match._id), lostItemId: lost.itemId, foundItemId: found.itemId, score });
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      summary.skipped++; // la paire existe déjà (message reçu deux fois, ou correspondance saisie à la main)
+    }
+  }
+  return summary;
+}
+
+module.exports = { handleItemMessage, parseMessage, InvalidMessage, TYPES, THRESHOLD };

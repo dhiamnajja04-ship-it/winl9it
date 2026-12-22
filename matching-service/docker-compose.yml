@@ -1,4 +1,4 @@
-# Matching Service seul : Consul + MongoDB + matching-service
+# Matching Service seul : Consul + MongoDB + RabbitMQ + matching-service
 #   docker compose up -d --build
 name: winl9it-matching
 
@@ -26,6 +26,28 @@ services:
       timeout: 5s
       retries: 5
 
+  # Événements « objet perdu / retrouvé publié » · interface web : http://localhost:15672
+  rabbitmq:
+    image: rabbitmq:4-management
+    # Nom fixe : RabbitMQ range ses données par nom de nœud, elles survivent à une recréation du conteneur
+    hostname: rabbitmq
+    environment:
+      # Identifiants de développement (le compte « guest » ne fonctionne que depuis le conteneur lui-même)
+      RABBITMQ_DEFAULT_USER: winl9it
+      RABBITMQ_DEFAULT_PASS: winl9it
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - micro-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   matching-service:
     build: .
     environment:
@@ -35,6 +57,9 @@ services:
       CONSUL_PORT: 8500
       # Chaque instance s'annonce avec son hostname (voir src/config/consul.js)
       SERVICE_ADDRESS: hostname
+      RABBITMQ_URL: amqp://winl9it:winl9it@rabbitmq:5672
+      MATCH_THRESHOLD: 50
+    # Pas de depends_on rabbitmq : le service démarre même si RabbitMQ est éteint
     ports:
       - "3004:3004"
     # Temps laissé à l'arrêt propre (désinscription Consul 2 s max, sécurité à 5 s dans server.js)
@@ -50,6 +75,7 @@ services:
 
 volumes:
   mongo_matching_data:
+  rabbitmq_data:
 
 networks:
   micro-net:

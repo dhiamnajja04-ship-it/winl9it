@@ -11,6 +11,7 @@ const feedbackRoutes = require('./routes/feedback.routes');
 const postRoutes = require('./routes/post.routes');
 const errorHandler = require('./middlewares/errorHandler');
 const gatewayIdentity = require('./middlewares/gatewayIdentity');
+const rabbitmq = require('./config/rabbitmq');
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.get('/health', (req, res) => {
   res.status(up ? 200 : 503).json({
     service: 'matching-service',
     status: up ? 'UP' : 'DOWN',
+    rabbitmq: rabbitmq.status(), // information seulement : le code (200 / 503) ne dépend que de MongoDB
     timestamp: new Date().toISOString(),
   });
 });

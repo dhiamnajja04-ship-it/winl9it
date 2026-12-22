@@ -97,7 +97,7 @@ Les adresses sont dans [`public/services.json`](public/services.json) (ports 300
 
 ## Technologies (slide 8)
 
-Node.js · Express.js · MongoDB (Mongoose) · Consul · Docker · Swagger / OpenAPI · Postman
+Node.js · Express.js · MongoDB (Mongoose) · Consul · RabbitMQ · Docker · Swagger / OpenAPI · Postman
 
 ## Environnement de travail
 
@@ -117,6 +117,8 @@ MONGO_URI=mongodb://localhost:27017/winl9it_matching_db
 CONSUL_HOST=127.0.0.1
 CONSUL_PORT=8500
 SERVICE_ADDRESS=127.0.0.1
+RABBITMQ_URL=amqp://winl9it:winl9it@localhost:5672
+MATCH_THRESHOLD=50
 ```
 
 | URL | Rôle |
@@ -154,7 +156,7 @@ npm run dev               # terminal 2
 Arrêter d'abord `npm run dev` et `consul agent -dev` (ports 3004 et 8500 déjà utilisés).
 
 ```bash
-docker compose up -d --build              # Consul + MongoDB + matching-service
+docker compose up -d --build              # Consul + MongoDB + RabbitMQ + matching-service
 docker compose ps
 docker compose logs -f matching-service
 docker compose down                       # arrêt, données conservées
@@ -178,6 +180,88 @@ et `ADMIN` : c'est la gateway qui le vérifie. Sans ces en-têtes (port 3004), a
 
 **Interface web** : bouton « Non connecté » en haut à droite pour coller un token quand l'interface est ouverte
 via la gateway (http://localhost:3000). Sur le port 3004, il n'est pas nécessaire.
+
+## RabbitMQ — correspondances automatiques
+
+Quand le Lost Item Service publie un objet perdu, ou le Found Item Service un objet retrouvé, le Matching
+Service reçoit un message et propose tout seul les correspondances.
+
+```
+Lost Item ──lost-item.created──┐                                ┌──► copie minimale (collection items)
+                               ├──► exchange winl9it.events ──► file matching-service.items ──► comparaison (même catégorie, autre type)
+Found Item ─found-item.created─┘        (topic, durable)          (durable, partagée)        └──► Match PROPOSÉ si score ≥ MATCH_THRESHOLD
+```
+
+### Format des messages (pour Feres — Lost Item Service, et Aymen — Found Item Service)
+
+| | |
+|---|---|
+| Exchange | `winl9it.events`, type **topic**, **durable** |
+| Clé de routage | `lost-item.created` (objet perdu publié) · `found-item.created` (objet retrouvé publié) |
+| Message | JSON UTF-8, **persistant** (`persistent: true`), `contentType: application/json` |
+
+```json
+{
+  "id": "LOST-42",
+  "category": "Électronique",
+  "description": "iPhone 14 noir avec coque rouge",
+  "location": { "lat": 36.8992, "lng": 10.1894 },
+  "date": "2026-12-20",
+  "userId": "USER-001"
+}
+```
+
+| Champ | Règle |
+|---|---|
+| `id` | texte obligatoire : l'id de l'objet dans **votre** service (repris dans `lostItemId` / `foundItemId`) |
+| `category` | une de : `Accessoires`, `Clés`, `Électronique`, `Documents`, `Vêtements`, `Portefeuille`, `Autre` |
+| `description` | texte obligatoire, 2000 caractères max (sert à la similarité des descriptions) |
+| `location` | `{ "lat": -90…90, "lng": -180…180 }` (nombres) : lieu de la perte ou de la découverte |
+| `date` | date ISO (`2026-12-20` ou `2026-12-20T14:30:00Z`) : date de la perte ou de la découverte |
+| `userId` | id de l'utilisateur (User Service) qui publie l'annonce |
+
+Publier depuis votre service (Node.js, `npm install amqplib`) — ne créez **pas** de file, chaque service
+consommateur crée la sienne :
+
+```js
+const amqp = require('amqplib');
+const connection = await amqp.connect(process.env.RABBITMQ_URL); // Docker : amqp://winl9it:winl9it@rabbitmq:5672
+const channel = await connection.createConfirmChannel();
+await channel.assertExchange('winl9it.events', 'topic', { durable: true });
+channel.publish('winl9it.events', 'lost-item.created', Buffer.from(JSON.stringify(item)),
+  { persistent: true, contentType: 'application/json' });
+await channel.waitForConfirms(); // RabbitMQ a bien reçu le message
+```
+
+### Ce que fait le Matching Service
+
+| Règle | Comment |
+|---|---|
+| **Copie minimale** de chaque objet | collection `items` (`type` LOST / FOUND + champs du message) ; on ne lit jamais la base des autres services |
+| **Comparaison** | avec les objets de l'**autre type** et de la **même catégorie**, avec le calcul existant (`computeCriteria` + `computeScore`, comme `POST /api/matches/auto`) |
+| **Création** | correspondance `PROPOSÉ` si score ≥ `MATCH_THRESHOLD` (50), historique « Création automatique (RabbitMQ, …) » ; pas de proposition sur un objet déjà confirmé ailleurs |
+| **Message reçu deux fois** | aucun doublon : index unique sur la copie (`type` + `itemId`) et sur la paire (`lostItemId` + `foundItemId`) |
+| **Message invalide** | déposé dans la file `matching-service.items.errors` avec la raison (en-tête `x-error`), sans bloquer les suivants |
+| **Accusé de réception** | `ack` seulement après le traitement : si une instance s'arrête avant, RabbitMQ redonne le message |
+| **MongoDB coupé** | message remis dans la file 5 s plus tard (pas perdu) |
+| **RabbitMQ éteint** | le service continue (API, `/health` à 200) et se reconnecte seul toutes les 5 s ; `/health` affiche `"rabbitmq": "DOWN"` pour information |
+| **Plusieurs instances** | la file est partagée : chaque message est traité par une seule instance (`prefetch 1`) |
+
+Interface web de RabbitMQ : http://localhost:15672 (`winl9it` / `winl9it`, identifiants de développement) :
+files, messages en attente, file d'erreurs (onglet *Queues* → *Get messages*).
+
+### Simuler Lost Item et Found Item (en attendant Feres et Aymen)
+
+```bash
+npm run simulate               # une paire qui correspond (score élevé) → 1 correspondance PROPOSÉ
+npm run simulate -- faible     # même catégorie mais loin et différents → aucune correspondance
+npm run simulate -- doublon    # chaque message envoyé deux fois → aucun doublon
+npm run simulate -- invalide   # 3 messages invalides (file d'erreurs) puis une paire valide
+npm run simulate -- lot 10     # 10 paires d'objets différents (test avec plusieurs instances)
+```
+
+Chaque lancement utilise des ids uniques (`SIM-<lot>-L` / `SIM-<lot>-F`) : `GET /api/matches?q=SIM-<lot>`.
+Les objets restent en base : un objet identique publié de nouveau correspond aussi aux anciens (c'est normal).
 
 ## Données de démonstration et vérification de la base
 
@@ -258,12 +342,15 @@ matching-service/
 ├── public/index.html          # Interface web CRUD
 ├── Dockerfile · .dockerignore · docker-compose.yml
 ├── postman/                   # Collection + environnement Postman
+├── scripts/                   # seed, check-db, simulate-items (messages RabbitMQ de test)
 └── src/
     ├── server.js              # Démarrage + connexion MongoDB
     ├── app.js                 # Express, routes, Swagger
     ├── config/db.js
     ├── config/consul.js       # Enregistrement dans Consul
-    ├── models/                # Match, MatchFeedback, Post
+    ├── config/rabbitmq.js     # Connexion RabbitMQ, file, ack, file d'erreurs, reconnexion
+    ├── messaging/itemEvents.js # Messages lost/found-item.created → copie + correspondances
+    ├── models/                # Match, MatchFeedback, Post, Item (copie minimale)
     ├── controllers/           # CRUD + métier
     ├── routes/
     ├── middlewares/           # Validation d'id, gestion des erreurs
