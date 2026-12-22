@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Match = require('../models/Match');
 const Post = require('../models/Post');
 const { scoreLevel } = require('../utils/scoring');
+const { canManage, forbidden } = require('../utils/permissions');
 
 // Champs modifiables par le client (statut, likes, vues, dates : gérés par le serveur)
 const ALLOWED = ['matchId', 'authorId', 'title', 'content', 'tags'];
@@ -90,11 +91,12 @@ exports.getPostById = async (req, res, next) => {
   }
 };
 
-/** PUT /api/posts/:id — Modifier le titre, le contenu ou les tags */
+/** PUT /api/posts/:id — Modifier le titre, le contenu ou les tags (auteur, MODERATOR, ADMIN) */
 exports.updatePost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return notFound(res);
+    if (!canManage(req, post.authorId)) return forbidden(res);
     if (post.status === 'ARCHIVÉ') {
       return res.status(409).json({ success: false, message: 'Une publication archivée ne peut plus être modifiée' });
     }
@@ -106,9 +108,13 @@ exports.updatePost = async (req, res, next) => {
   }
 };
 
-/** DELETE /api/posts/:id */
+/** DELETE /api/posts/:id (auteur, MODERATOR, ADMIN) */
 exports.deletePost = async (req, res, next) => {
   try {
+    const existing = await Post.findById(req.params.id);
+    if (!existing) return notFound(res);
+    if (!canManage(req, existing.authorId)) return forbidden(res);
+
     const post = await Post.findByIdAndDelete(req.params.id);
     if (!post) return notFound(res);
     res.json({ success: true, message: 'Publication supprimée', data: { id: post._id } });
@@ -124,6 +130,7 @@ exports.publishPost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return notFound(res);
+    if (!canManage(req, post.authorId)) return forbidden(res);
     if (post.status !== 'BROUILLON') {
       return res.status(409).json({ success: false, message: `Seul un brouillon peut être publié (statut actuel : ${post.status})` });
     }
@@ -148,6 +155,7 @@ exports.archivePost = async (req, res, next) => {
   try {
     const post = await Post.findById(req.params.id);
     if (!post) return notFound(res);
+    if (!canManage(req, post.authorId)) return forbidden(res);
     if (post.status === 'ARCHIVÉ') {
       return res.status(409).json({ success: false, message: 'Publication déjà archivée' });
     }

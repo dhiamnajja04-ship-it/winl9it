@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "WinL9it — API Gateway (sécurité)",
-    "description": "Tests de sécurité de la gateway (port 3000) : lecture publique, JWT (401), rôles (403), routes (404), identité X-User-Id, limite de requêtes (429), service arrêté (503).\n\nTokens : `npm run token -- --postman` dans gateway/, puis `-g postman/tokens.postman_globals.json`.\nDossiers 1 à 4 : pile normale. Dossier 5 : gateway avec RATE_LIMIT_MAX bas. Dossier 6 : matching-service arrêté.",
+    "description": "Tests de sécurité de la gateway (port 3000) : lecture publique, JWT (401), rôles (403), routes (404), identité X-User-Id, limite de requêtes (429), service arrêté (503).\n\nTokens : `npm run token -- --postman` dans gateway/, puis `-g postman/tokens.postman_globals.json`.\nDossiers 1 à 5 : pile normale. Dossier 6 : gateway avec RATE_LIMIT_MAX bas. Dossier 7 : matching-service arrêté.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -335,6 +335,188 @@
           }
         },
         {
+          "name": "USER modifie la correspondance (PUT) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : MODERATOR\", () => pm.expect(pm.response.json().message).to.include(\"MODERATOR\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Modifiée par un USER\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "USER change le statut via PUT → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "USER change le statut (PATCH /status) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch}}/status"
+          }
+        },
+        {
+          "name": "Le statut est toujours PROPOSÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status = PROPOSÉ\", () => pm.expect(pm.response.json().data.status).to.eql(\"PROPOSÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "MODERATOR modifie (PUT) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Modifiée par un modérateur\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch}}"
+          }
+        },
+        {
+          "name": "MODERATOR change le statut (PATCH /status) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status = CONFIRMÉ\", () => pm.expect(pm.response.json().data.status).to.eql(\"CONFIRMÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch}}/status"
+          }
+        },
+        {
           "name": "USER supprime la correspondance → 403",
           "event": [
             {
@@ -517,6 +699,38 @@
           }
         },
         {
+          "name": "ADMIN modifie (PUT) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Modifiée par un administrateur\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{gwMatch2}}"
+          }
+        },
+        {
           "name": "ADMIN supprime → 200",
           "event": [
             {
@@ -545,6 +759,29 @@
     {
       "name": "4. Identité (X-User-Id)",
       "item": [
+        {
+          "name": "0. Nettoyer les anciennes données de test GW-ID-*",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.response.json().data.forEach((m) => pm.sendRequest({",
+                  "  url: pm.collectionVariables.get(\"gw\") + \"/api/matches/\" + m._id, method: \"DELETE\",",
+                  "  header: { Authorization: \"Bearer \" + pm.variables.get(\"token_ADMIN\") },",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches?q=GW-ID-&limit=100"
+          }
+        },
         {
           "name": "ADMIN crée une correspondance",
           "event": [
@@ -875,7 +1112,626 @@
       ]
     },
     {
-      "name": "5. Limite de requêtes (429) — RATE_LIMIT_MAX bas",
+      "name": "5. Avis et publications : auteur, MODERATOR, ADMIN",
+      "item": [
+        {
+          "name": "0. Nettoyer les anciennes données de test GW-OWN-*",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.response.json().data.forEach((m) => pm.sendRequest({",
+                  "  url: pm.collectionVariables.get(\"gw\") + \"/api/matches/\" + m._id, method: \"DELETE\",",
+                  "  header: { Authorization: \"Bearer \" + pm.variables.get(\"token_ADMIN\") },",
+                  "}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches?q=GW-OWN-&limit=100"
+          }
+        },
+        {
+          "name": "ADMIN crée une correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ownMatch\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-OWN-L\",\n  \"foundItemId\": \"GW-OWN-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
+            },
+            "url": "{{gw}}/api/matches"
+          }
+        },
+        {
+          "name": "ADMIN la confirme",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{gw}}/api/matches/{{ownMatch}}/status"
+          }
+        },
+        {
+          "name": "USER-001 crée une publication (brouillon)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ownPost\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ownMatch}}\",\n  \"authorId\": \"USER-001\",\n  \"title\": \"Publication de USER-001\",\n  \"content\": \"Test des droits de l'auteur.\"\n}"
+            },
+            "url": "{{gw}}/api/posts"
+          }
+        },
+        {
+          "name": "USER-002 modifie la publication de USER-001 → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : auteur\", () => pm.expect(pm.response.json().message).to.include(\"auteur\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Titre modifié par USER-002\"\n}"
+            },
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "USER-002 la publie → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}/publish"
+          }
+        },
+        {
+          "name": "USER-002 l'archive → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}/archive"
+          }
+        },
+        {
+          "name": "USER-002 la supprime → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "La publication est intacte (titre et brouillon)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"titre et statut inchangés\", () => {",
+                  "  const p = pm.response.json().data;",
+                  "  pm.expect(p.title).to.eql(\"Publication de USER-001\");",
+                  "  pm.expect(p.status).to.eql(\"BROUILLON\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "USER-001 modifie sa publication → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Publication de USER-001 (modifiée)\"\n}"
+            },
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "USER-001 publie sa publication → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}/publish"
+          }
+        },
+        {
+          "name": "MODERATOR modifie la publication de USER-001 → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"Contenu modéré.\"\n}"
+            },
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "USER-002 donne un avis",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ownFeedback\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ownMatch}}\",\n  \"userId\": \"USER-002\",\n  \"isCorrect\": true,\n  \"rating\": 4\n}"
+            },
+            "url": "{{gw}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "USER-001 modifie l'avis de USER-002 → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : auteur\", () => pm.expect(pm.response.json().message).to.include(\"auteur\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 1\n}"
+            },
+            "url": "{{gw}}/api/feedbacks/{{ownFeedback}}"
+          }
+        },
+        {
+          "name": "USER-001 supprime l'avis de USER-002 → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/feedbacks/{{ownFeedback}}"
+          }
+        },
+        {
+          "name": "USER-002 modifie son avis → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"rating = 5\", () => pm.expect(pm.response.json().data.rating).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER2}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5\n}"
+            },
+            "url": "{{gw}}/api/feedbacks/{{ownFeedback}}"
+          }
+        },
+        {
+          "name": "ADMIN supprime l'avis de USER-002 → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/feedbacks/{{ownFeedback}}"
+          }
+        },
+        {
+          "name": "MODERATOR archive la publication de USER-001 → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}/archive"
+          }
+        },
+        {
+          "name": "USER-001 crée une 2e publication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ownPost2\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ownMatch}}\",\n  \"authorId\": \"USER-001\",\n  \"title\": \"Deuxième publication\",\n  \"content\": \"À supprimer par son auteur.\"\n}"
+            },
+            "url": "{{gw}}/api/posts"
+          }
+        },
+        {
+          "name": "USER-001 supprime sa 2e publication → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost2}}"
+          }
+        },
+        {
+          "name": "ADMIN supprime la 1re publication de USER-001 → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "Nettoyage : ADMIN supprime la correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{ownMatch}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas",
       "item": [
         {
           "name": "GET répété jusqu'au 429",
@@ -910,7 +1766,7 @@
       ]
     },
     {
-      "name": "6. Service arrêté (503) — matching-service arrêté",
+      "name": "7. Service arrêté (503) — matching-service arrêté",
       "item": [
         {
           "name": "GET → 503",

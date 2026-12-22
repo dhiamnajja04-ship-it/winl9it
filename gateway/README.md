@@ -27,7 +27,8 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 | Chemin contenant `//` | **400** |
 | Route inconnue | **404** |
 | Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
-| `DELETE /api/matches/:id` par un `USER` | **403** |
+| `PUT`, `PATCH …/status` ou `DELETE` sur `/api/matches/:id` par un `USER` | **403** (gateway) |
+| Modifier, publier, archiver ou supprimer l'avis / la publication d'un autre `USER` | **403** (matching-service) |
 | Aucune instance saine, ou Consul injoignable | **503** |
 | Instance choisie mais injoignable (tuée brutalement) | **502** |
 
@@ -39,7 +40,10 @@ S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / 
 **JWT (HS256)** — contenu `{ sub, role, exp }`, rôles `USER`, `MODERATOR`, `ADMIN`.
 
 - `GET` : public. `POST`, `PUT`, `PATCH`, `DELETE` : en-tête `Authorization: Bearer <token>` obligatoire.
-- `DELETE /api/matches/:id` : réservé à `MODERATOR` et `ADMIN`.
+- Correspondances : modifier (`PUT /api/matches/:id`, qui peut aussi changer le statut), changer le statut
+  (`PATCH /api/matches/:id/status`) ou supprimer (`DELETE /api/matches/:id`) : réservé à `MODERATOR` et `ADMIN`.
+- Avis et publications : modifier, publier, archiver ou supprimer est réservé à l'**auteur**, à `MODERATOR` et à
+  `ADMIN`. La gateway ne connaît pas l'auteur : c'est matching-service qui vérifie, avec `X-User-Id` et `X-User-Role`.
 - Seul l'algorithme `HS256` est accepté (un token « `alg: none` » est refusé) ; un token sans `exp` est refusé.
 - `JWT_SECRET` est lu dans `.env` (jamais commité, jamais copié dans l'image Docker). **Sans secret, ou avec
   moins de 32 caractères, la gateway refuse de démarrer.** Le User Service devra signer avec le même secret.
@@ -70,6 +74,15 @@ npm run token                # un token par rôle : USER (USER-001), MODERATOR (
 npm run token -- --expired   # les mêmes, déjà expirés
 npm run token -- --postman   # postman/tokens.postman_globals.json pour newman (jamais commité)
 ```
+
+## Interface web via la gateway
+
+http://localhost:3000 affiche l'interface du Matching Service : la gateway transmet ses fichiers statiques
+(`/`, `/index.html`, logos, `/services.json`, `/api-docs`) en GET public, puis l'interface appelle les routes `/api/...`.
+Bouton **« Non connecté »** en haut à droite → coller un token (`npm run token`). Le token est gardé dans
+`sessionStorage` (cet onglet seulement) ; le nom et le rôle affichés sont lus dans le token pour information,
+c'est la gateway qui décide. `401` → « Connexion requise » ou « Token refusé (Token expiré) » ; `403` → « Droit insuffisant ».
+L'interface fonctionne toujours seule sur http://localhost:3004 (le token y est simplement ignoré).
 
 ## Ajouter un service
 
@@ -105,14 +118,14 @@ on peut en lancer plusieurs, et on ne peut pas contourner la sécurité en appel
 cd gateway
 npm run token -- --postman
 
-# Sécurité : 200, 401, 403, 404, identité (30 requêtes, 45 assertions)
-npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)"
+# Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur (60 requêtes, 82 assertions)
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)" --folder "5. Avis et publications : auteur, MODERATOR, ADMIN"
 
 # 429 : relancer la gateway avec RATE_LIMIT_MAX=5 dans gateway/.env (docker compose up -d gateway), puis
-npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "5. Limite de requêtes (429) — RATE_LIMIT_MAX bas"
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas"
 
 # 503 : docker compose stop matching-service, puis
-npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "6. Service arrêté (503) — matching-service arrêté"
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "7. Service arrêté (503) — matching-service arrêté"
 
 # Toute la collection du Matching Service à travers la gateway (un token par utilisateur des tests)
 cd ../matching-service
@@ -143,7 +156,7 @@ gateway/
 └── src/
     ├── server.js               # Démarrage (refus sans JWT_SECRET) + arrêt propre
     ├── app.js                  # Ordre des contrôles, proxy, 404 / 502 / 503
-    ├── routes.js               # Table des routes : préfixe → service Consul
+    ├── routes.js               # Table des routes (préfixe → service Consul) + fichiers de l'interface
     ├── config/consul.js        # Instances saines + round-robin
     └── middlewares/
         ├── logger.js           # Une ligne par requête

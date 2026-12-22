@@ -85,8 +85,10 @@ instance saine · `502` instance injoignable. Routes actuelles : `/api/matches`,
 `/api/posts` → `matching-service`.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
-publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) · la gateway
-transmet l'utilisateur du token aux services dans `X-User-Id` et `X-User-Role`.
+publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) : modifier, changer
+le statut ou supprimer une correspondance est réservé à `MODERATOR` / `ADMIN` ; un avis ou une publication, à son
+auteur, `MODERATOR` ou `ADMIN` · la gateway transmet l'utilisateur du token aux services dans `X-User-Id` et
+`X-User-Role` · interface web sur http://localhost:3000 (bouton pour coller un token).
 
 ```bash
 copy gateway\.env.example gateway\.env            # puis remplir JWT_SECRET (sans secret, la gateway ne démarre pas)

@@ -3,9 +3,9 @@
   "info": {
     "title": "WinL9it — Matching Service",
     "version": "1.0.0",
-    "description": "CRUD + métier des correspondances (Match) entre objets perdus et retrouvés, des retours utilisateurs (MatchFeedback) et des publications (Post). Responsable : Dhia Eddine Mnajja."
+    "description": "CRUD + métier des correspondances (Match) entre objets perdus et retrouvés, des retours utilisateurs (MatchFeedback) et des publications (Post). Responsable : Dhia Eddine Mnajja. Via l'API Gateway (http://localhost:3000) : bouton Authorize, puis coller un token JWT (npm run token dans gateway/). Lecture (GET) publique, écriture avec token. Sur le port 3004 (service seul), le token est inutile."
   },
-  "servers": [{ "url": "http://localhost:3004" }],
+  "servers": [{ "url": "/", "description": "Même adresse que cette page : http://localhost:3000 (gateway) ou http://localhost:3004 (service seul)" }],
   "tags": [
     { "name": "Matches", "description": "Correspondances objets perdus / retrouvés" },
     { "name": "Feedbacks", "description": "Retours sur les correspondances" },
@@ -16,7 +16,7 @@
   ],
   "paths": {
     "/api/matches": {
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches"], "summary": "Ajouter une correspondance",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchInput" } } } },
         "responses": { "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "409": { "description": "Doublon" } }
@@ -39,16 +39,16 @@
     "/api/matches/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Matches"], "summary": "Rechercher une correspondance par id", "responses": { "200": { "description": "Trouvée" }, "400": { "description": "Id invalide" }, "404": { "description": "Introuvable" } } },
-      "put": {
+      "put": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches"], "summary": "Modifier une correspondance (score recalculé)",
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchInput" } } } },
         "responses": { "200": { "description": "Modifiée" }, "404": { "description": "Introuvable" } }
       },
-      "delete": { "tags": ["Matches"], "summary": "Supprimer une correspondance", "responses": { "200": { "description": "Supprimée" }, "404": { "description": "Introuvable" } } }
+      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Matches"], "summary": "Supprimer une correspondance", "responses": { "200": { "description": "Supprimée" }, "404": { "description": "Introuvable" } } }
     },
     "/api/matches/{id}/status": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "patch": {
+      "patch": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches — Métier"], "summary": "Changer le statut (cycle de vie PROPOSÉ → CONFIRMÉ → RESTITUÉ, ou REJETÉ)",
         "description": "Transitions autorisées : PROPOSÉ → CONFIRMÉ | REJETÉ ; CONFIRMÉ → RESTITUÉ | REJETÉ. REJETÉ et RESTITUÉ sont finaux. Confirmer une correspondance rejette automatiquement les autres propositions sur le même objet perdu ou retrouvé (champ autresRejetees).",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["PROPOSÉ", "CONFIRMÉ", "REJETÉ", "RESTITUÉ"], "example": "CONFIRMÉ" }, "comment": { "type": "string", "example": "Propriétaire identifié", "description": "Enregistré dans l'historique" } } } } } },
@@ -64,7 +64,7 @@
       }
     },
     "/api/matches/auto": {
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches — Métier"], "summary": "Matching automatique : le serveur calcule les 4 critères puis crée la correspondance",
         "description": "Catégorie : 100 si identique, sinon 0. Description : similarité des mots (coefficient de Dice, sans accents ni mots vides). Lieu : distance GPS (Haversine), 100 − 5 points par km. Date : 100 − 10 points par jour d'écart, 0 si trouvé avant d'être perdu. ?preview=true : calcule sans enregistrer.",
         "parameters": [{ "name": "preview", "in": "query", "schema": { "type": "boolean" } }],
@@ -89,7 +89,7 @@
       }
     },
     "/api/feedbacks": {
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Feedbacks"], "summary": "Ajouter un feedback",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FeedbackInput" } } } },
         "responses": { "201": { "description": "Créé" } }
@@ -103,12 +103,12 @@
     "/api/feedbacks/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Feedbacks"], "summary": "Rechercher un feedback par id", "responses": { "200": { "description": "Trouvé" } } },
-      "put": {
+      "put": { "security": [{ "bearerAuth": [] }],
         "tags": ["Feedbacks"], "summary": "Modifier un feedback",
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FeedbackInput" } } } },
         "responses": { "200": { "description": "Modifié" } }
       },
-      "delete": { "tags": ["Feedbacks"], "summary": "Supprimer un feedback", "responses": { "200": { "description": "Supprimé" } } }
+      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Feedbacks"], "summary": "Supprimer un feedback", "responses": { "200": { "description": "Supprimé" } } }
     },
     "/api/feedbacks/stats": {
       "get": {
@@ -124,7 +124,7 @@
       }
     },
     "/api/posts": {
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts"], "summary": "Ajouter une publication (créée en BROUILLON)",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostInput" } } } },
         "responses": { "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "404": { "description": "Correspondance introuvable" }, "409": { "description": "Correspondance rejetée" } }
@@ -146,20 +146,20 @@
     "/api/posts/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Posts"], "summary": "Rechercher une publication par id (une publication PUBLIÉ compte une vue)", "responses": { "200": { "description": "Trouvée" }, "400": { "description": "Id invalide" }, "404": { "description": "Introuvable" } } },
-      "put": {
+      "put": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts"], "summary": "Modifier le titre, le contenu ou les tags",
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostInput" } } } },
         "responses": { "200": { "description": "Modifiée" }, "404": { "description": "Introuvable" }, "409": { "description": "Publication archivée" } }
       },
-      "delete": { "tags": ["Posts"], "summary": "Supprimer une publication", "responses": { "200": { "description": "Supprimée" }, "404": { "description": "Introuvable" } } }
+      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Posts"], "summary": "Supprimer une publication", "responses": { "200": { "description": "Supprimée" }, "404": { "description": "Introuvable" } } }
     },
     "/api/posts/{id}/publish": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "patch": { "tags": ["Posts — Métier"], "summary": "Publier (BROUILLON → PUBLIÉ) — correspondance CONFIRMÉ ou RESTITUÉ uniquement", "responses": { "200": { "description": "Publiée" }, "409": { "description": "Pas un brouillon, ou correspondance non confirmée" } } }
+      "patch": { "security": [{ "bearerAuth": [] }], "tags": ["Posts — Métier"], "summary": "Publier (BROUILLON → PUBLIÉ) — correspondance CONFIRMÉ ou RESTITUÉ uniquement", "responses": { "200": { "description": "Publiée" }, "409": { "description": "Pas un brouillon, ou correspondance non confirmée" } } }
     },
     "/api/posts/{id}/archive": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "patch": {
+      "patch": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts — Métier"], "summary": "Archiver (BROUILLON | PUBLIÉ → ARCHIVÉ)",
         "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "reason": { "type": "string", "example": "Doublon" } } } } } },
         "responses": { "200": { "description": "Archivée" }, "409": { "description": "Déjà archivée" } }
@@ -167,7 +167,7 @@
     },
     "/api/posts/{id}/like": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts — Métier"], "summary": "J'aime / je n'aime plus (bascule, un seul j'aime par utilisateur)",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["userId"], "properties": { "userId": { "type": "string", "example": "USER-001" } } } } } },
         "responses": { "200": { "description": "liked, likesCount" }, "400": { "description": "userId manquant" }, "409": { "description": "Publication non publiée" } }
@@ -176,7 +176,7 @@
     "/api/posts/{id}/comments": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Posts — Métier"], "summary": "Lister les commentaires d'une publication (du plus ancien au plus récent)", "responses": { "200": { "description": "Commentaires" }, "404": { "description": "Publication introuvable" } } },
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts — Métier"], "summary": "Commenter une publication (PUBLIÉ uniquement ; anti-doublon)",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["authorId", "content"], "properties": { "authorId": { "type": "string", "example": "USER-001" }, "content": { "type": "string", "maxLength": 500, "example": "C'est peut-être ma carte !" } } } } } },
         "responses": { "201": { "description": "Commentaire ajouté (commentsCount)" }, "400": { "description": "Auteur ou texte manquant" }, "409": { "description": "Publication non publiée, ou commentaire identique déjà envoyé" } }
@@ -188,7 +188,7 @@
         { "name": "commentId", "in": "path", "required": true, "schema": { "type": "string" } },
         { "name": "authorId", "in": "query", "required": true, "description": "Utilisateur qui supprime", "schema": { "type": "string" } }
       ],
-      "delete": { "tags": ["Posts — Métier"], "summary": "Supprimer un commentaire (auteur du commentaire ou de la publication)", "responses": { "200": { "description": "Supprimé" }, "403": { "description": "Non autorisé" }, "404": { "description": "Commentaire introuvable" } } }
+      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Posts — Métier"], "summary": "Supprimer un commentaire (auteur du commentaire ou de la publication)", "responses": { "200": { "description": "Supprimé" }, "403": { "description": "Non autorisé" }, "404": { "description": "Commentaire introuvable" } } }
     },
     "/api/posts/feed": {
       "get": {
@@ -202,7 +202,7 @@
         { "name": "id", "in": "path", "required": true, "description": "Id de la correspondance", "schema": { "type": "string" } },
         { "name": "publish", "in": "query", "description": "Publier directement si la correspondance est confirmée", "schema": { "type": "boolean" } }
       ],
-      "post": {
+      "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts — Métier"], "summary": "Générer automatiquement une publication (titre, contenu, tags) à partir d'une correspondance",
         "requestBody": { "content": { "application/json": { "schema": { "type": "object", "properties": { "authorId": { "type": "string", "example": "USER-002" } } } } } },
         "responses": { "201": { "description": "Générée" }, "404": { "description": "Correspondance introuvable" }, "409": { "description": "Correspondance rejetée" } }
@@ -213,6 +213,7 @@
     }
   },
   "components": {
+    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT", "description": "Token JWT pour l'API Gateway (npm run token dans gateway/). Inutile sur le port 3004." } },
     "schemas": {
       "MatchInput": {
         "type": "object",

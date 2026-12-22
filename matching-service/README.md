@@ -171,6 +171,14 @@ l'en-tête `X-User-Id` (et supprime celui que le client aurait mis). Quand cet e
 (y compris `?authorId=` pour supprimer un commentaire). Personne ne peut donc agir au nom d'un autre.
 Sans cet en-tête (service seul sur le port 3004), rien ne change. Voir [`src/middlewares/gatewayIdentity.js`](src/middlewares/gatewayIdentity.js).
 
+**Droits** (avec `X-User-Id` et `X-User-Role`, voir [`src/utils/permissions.js`](src/utils/permissions.js)) : modifier,
+publier, archiver ou supprimer un **avis** ou une **publication** est réservé à son **auteur**, à `MODERATOR` et à
+`ADMIN`, sinon `403`. Modifier une correspondance, changer son statut ou la supprimer est réservé à `MODERATOR`
+et `ADMIN` : c'est la gateway qui le vérifie. Sans ces en-têtes (port 3004), aucun contrôle.
+
+**Interface web** : bouton « Non connecté » en haut à droite pour coller un token quand l'interface est ouverte
+via la gateway (http://localhost:3000). Sur le port 3004, il n'est pas nécessaire.
+
 ## Données de démonstration et vérification de la base
 
 ```bash

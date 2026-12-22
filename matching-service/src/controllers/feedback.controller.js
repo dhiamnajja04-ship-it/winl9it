@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Match = require('../models/Match');
 const MatchFeedback = require('../models/MatchFeedback');
 const { archivePostsOfMatches } = require('../utils/postSync');
+const { canManage, forbidden } = require('../utils/permissions');
 
 const ALLOWED = ['matchId', 'userId', 'isCorrect', 'rating', 'comment'];
 const pick = (body) =>
@@ -108,9 +109,13 @@ exports.getFeedbackById = async (req, res, next) => {
   }
 };
 
-/** PUT /api/feedbacks/:id */
+/** PUT /api/feedbacks/:id — réservé à l'auteur, MODERATOR, ADMIN (derrière la gateway) */
 exports.updateFeedback = async (req, res, next) => {
   try {
+    const existing = await MatchFeedback.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
+    if (!canManage(req, existing.userId)) return forbidden(res);
+
     const data = pick(req.body);
     delete data.matchId; // un feedback reste attaché à sa correspondance
     delete data.userId;  // ... et à son auteur
@@ -125,9 +130,13 @@ exports.updateFeedback = async (req, res, next) => {
   }
 };
 
-/** DELETE /api/feedbacks/:id */
+/** DELETE /api/feedbacks/:id — réservé à l'auteur, MODERATOR, ADMIN (derrière la gateway) */
 exports.deleteFeedback = async (req, res, next) => {
   try {
+    const existing = await MatchFeedback.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
+    if (!canManage(req, existing.userId)) return forbidden(res);
+
     const feedback = await MatchFeedback.findByIdAndDelete(req.params.id);
     if (!feedback) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
     res.json({ success: true, message: 'Feedback supprimé', data: { id: feedback._id } });

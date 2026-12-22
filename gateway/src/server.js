@@ -7,7 +7,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 }
 
 const app = require('./app');
-const routes = require('./routes');
+const { ROUTES, UI } = require('./routes');
 
 const PORT = Number(process.env.PORT || 3000);
 
@@ -15,7 +15,8 @@ const PORT = Number(process.env.PORT || 3000);
 const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`🚪 API Gateway démarrée sur http://localhost:${PORT}`);
   console.log(`🧭 Consul : ${process.env.CONSUL_HOST || '127.0.0.1'}:${process.env.CONSUL_PORT || 8500}`);
-  routes.forEach((r) => console.log(`   ${r.prefix.padEnd(18)} → ${r.service}`));
+  ROUTES.forEach((r) => console.log(`   ${r.prefix.padEnd(18)} → ${r.service}`));
+  console.log(`🖥️  Interface : http://localhost:${PORT} → ${UI.service}`);
   console.log(`🔒 JWT : lecture publique, écriture avec token · limite ${process.env.RATE_LIMIT_MAX || 500} requêtes / ${process.env.RATE_LIMIT_WINDOW_S || 60} s par IP`);
 });
 

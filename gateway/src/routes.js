@@ -4,7 +4,7 @@
  *
  * Ajouter un service = ajouter une ligne (le service doit s'inscrire dans Consul sous ce nom).
  */
-module.exports = [
+const ROUTES = [
   // Matching Service — Dhia
   { prefix: '/api/matches', service: 'matching-service' },
   { prefix: '/api/feedbacks', service: 'matching-service' },
@@ -16,3 +16,14 @@ module.exports = [
   // { prefix: '/api/found-items', service: 'found-item-service' },     // Aymen — port 3003
   // { prefix: '/api/verifications', service: 'verification-service' }, // Yassine — port 3005
 ];
+
+/**
+ * Interface web du Matching Service, servie via la gateway (http://localhost:3000) :
+ * uniquement ces fichiers statiques, en GET. Elle appelle ensuite les routes /api/... ci-dessus.
+ */
+const UI = {
+  service: 'matching-service',
+  paths: ['/', '/index.html', '/logo.svg', '/logo-full.svg', '/services.json', '/api-docs', '/api-docs/*'],
+};
+
+module.exports = { ROUTES, UI };

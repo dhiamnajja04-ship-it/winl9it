@@ -1,6 +1,6 @@
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
-const routes = require('./routes');
+const { ROUTES, UI } = require('./routes');
 const { healthyInstances, pickInstance } = require('./config/consul');
 const logger = require('./middlewares/logger');
 const rateLimiter = require('./middlewares/rateLimit');
@@ -27,7 +27,7 @@ app.get('/health', async (req, res) => {
   const timestamp = new Date().toISOString();
   try {
     const services = {};
-    for (const name of new Set(routes.map((r) => r.service))) {
+    for (const name of new Set(ROUTES.map((r) => r.service))) {
       services[name] = (await healthyInstances(name)).length;
     }
     res.json({ service: 'api-gateway', status: 'UP', consul: 'UP', services, timestamp });
@@ -50,33 +50,42 @@ const proxy = createProxyMiddleware({
   },
 });
 
+// Trouve une instance saine du service dans Consul : son adresse va dans req.target pour le proxy
+function discover(service) {
+  return async (req, res, next) => {
+    let instance;
+    try {
+      instance = await pickInstance(service);
+    } catch (err) {
+      return res.status(503).json({ success: false, message: `Consul injoignable (${err.message})` });
+    }
+    if (!instance) {
+      return res.status(503).json({ success: false, message: `Aucune instance saine de ${service}` });
+    }
+    req.instance = `${instance.address}:${instance.port}`;
+    req.target = `http://${req.instance}`;
+    next();
+  };
+}
+
 // Sécurité, sur les routes connues seulement (une route inconnue reste un 404) :
 // lecture publique, écriture avec un token valide
-app.use(routes.map((r) => r.prefix), authenticate);
-// Supprimer une correspondance : réservé aux modérateurs et administrateurs
-app.delete('/api/matches/:id', requireRole('MODERATOR', 'ADMIN'));
+app.use(ROUTES.map((r) => r.prefix), authenticate);
+
+// Correspondances : modifier (PUT, qui peut aussi changer le statut), changer le statut ou supprimer
+// → réservé aux modérateurs et administrateurs
+const moderation = requireRole('MODERATOR', 'ADMIN');
+app.put('/api/matches/:id', moderation);
+app.patch('/api/matches/:id/status', moderation);
+app.delete('/api/matches/:id', moderation);
 
 // Pour chaque route : trouver une instance saine dans Consul, puis transmettre la requête
-for (const { prefix, service } of routes) {
-  app.use(
-    prefix,
-    async (req, res, next) => {
-      let instance;
-      try {
-        instance = await pickInstance(service);
-      } catch (err) {
-        return res.status(503).json({ success: false, message: `Consul injoignable (${err.message})` });
-      }
-      if (!instance) {
-        return res.status(503).json({ success: false, message: `Aucune instance saine de ${service}` });
-      }
-      req.instance = `${instance.address}:${instance.port}`;
-      req.target = `http://${req.instance}`;
-      next();
-    },
-    proxy
-  );
+for (const { prefix, service } of ROUTES) {
+  app.use(prefix, discover(service), proxy);
 }
+
+// Interface web : quelques fichiers statiques, en lecture seule (GET public, sans token)
+app.get(UI.paths, discover(UI.service), proxy);
 
 app.use((req, res) => res.status(404).json({ success: false, message: `Route introuvable : ${req.originalUrl}` }));
 
