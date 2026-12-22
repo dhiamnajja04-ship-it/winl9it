@@ -8,7 +8,8 @@ const Consul = require('consul');
  *
  * SERVICE_ADDRESS = adresse annoncée aux autres services :
  *   - en local  : 127.0.0.1 (par défaut)
- *   - en Docker : le nom du service dans docker-compose.yml (matching-service)
+ *   - en Docker : « hostname » → le hostname du conteneur, propre à chaque instance
+ *     (le DNS de Docker le résout) : Consul vérifie chaque instance séparément
  */
 const SERVICE_NAME = process.env.SERVICE_NAME || 'matching-service';
 const CHECK_MS = 30000;
@@ -30,7 +31,8 @@ let stopped = false;
  * Si Consul n'est pas démarré, le Matching Service continue de fonctionner.
  */
 async function register(port) {
-  const address = process.env.SERVICE_ADDRESS || '127.0.0.1';
+  const configured = process.env.SERVICE_ADDRESS || '127.0.0.1';
+  const address = configured === 'hostname' ? os.hostname() : configured;
   service = {
     // Identifiant unique par instance : plusieurs instances peuvent tourner en parallèle
     id: `${SERVICE_NAME}-${os.hostname()}-${port}`,

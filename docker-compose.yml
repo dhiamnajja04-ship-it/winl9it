@@ -1,0 +1,72 @@
+# WinL9it — pile complète : Consul + MongoDB + Matching Service + API Gateway
+#   docker compose up -d --build
+#   docker compose up -d --scale matching-service=2     → deux instances de matching-service
+#
+# Seule la gateway est publiée sur le PC (port 3000) : c'est le point d'entrée unique.
+# Arrêter d'abord matching-service/docker-compose.yml (ports 8500 et 27020 déjà utilisés).
+name: winl9it
+
+services:
+  consul:
+    image: hashicorp/consul:1.21
+    command: agent -dev -client=0.0.0.0
+    ports:
+      - "8500:8500"
+    networks:
+      - micro-net
+
+  mongo-matching:
+    image: mongo:8
+    # Port 27020 côté PC (MongoDB Compass) : 27017 est déjà pris par le MongoDB installé sur Windows
+    ports:
+      - "27020:27017"
+    volumes:
+      - mongo_matching_data:/data/db
+    networks:
+      - micro-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  matching-service:
+    build: ./matching-service
+    environment:
+      PORT: 3004
+      MONGO_URI: mongodb://mongo-matching:27017/winl9it_matching_db
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      # Chaque instance s'annonce dans Consul avec son hostname (son propre check de santé)
+      SERVICE_ADDRESS: hostname
+    # Pas de « ports » : on passe par la gateway. Sans port fixe côté PC,
+    # on peut lancer plusieurs instances (--scale matching-service=2)
+    stop_grace_period: 10s
+    depends_on:
+      mongo-matching:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
+  gateway:
+    build: ./gateway
+    environment:
+      PORT: 3000
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+    ports:
+      - "3000:3000"
+    depends_on:
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
+volumes:
+  mongo_matching_data:
+
+networks:
+  micro-net:
+    driver: bridge

@@ -144,7 +144,10 @@ npm run dev               # terminal 2
 |---|---|---|
 | `CONSUL_HOST` | `127.0.0.1` | `consul` |
 | `CONSUL_PORT` | `8500` | `8500` |
-| `SERVICE_ADDRESS` | `127.0.0.1` | `matching-service` |
+| `SERVICE_ADDRESS` | `127.0.0.1` | `hostname` (= hostname du conteneur, propre à chaque instance) |
+
+> **Différence avec l'atelier (`SERVICE_ADDRESS=nom-du-service`)** : avec le nom du service, toutes les instances annoncent la même adresse, donc Consul vérifie « le service » et non chaque instance (une instance morte peut rester `passing`).
+> Avec le hostname, chaque instance a sa propre adresse et son propre check : une instance en panne passe `critical` et la gateway ne lui envoie plus de requêtes.
 
 ## Docker
 

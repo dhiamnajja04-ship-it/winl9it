@@ -1,3 +1,4 @@
+const os = require('os');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -14,6 +15,12 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Nom de l'instance qui a répondu : permet de vérifier que la gateway répartit les requêtes
+app.use((req, res, next) => {
+  res.set('X-Instance', os.hostname());
+  next();
+});
 
 // Interface web : ajout / recherche par id / modification / suppression
 app.use(express.static(path.join(__dirname, '..', 'public')));

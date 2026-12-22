@@ -33,7 +33,8 @@ services:
       MONGO_URI: mongodb://mongo-matching:27017/winl9it_matching_db
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
-      SERVICE_ADDRESS: matching-service
+      # Chaque instance s'annonce avec son hostname (voir src/config/consul.js)
+      SERVICE_ADDRESS: hostname
     ports:
       - "3004:3004"
     # Temps laissé à l'arrêt propre (désinscription Consul 2 s max, sécurité à 5 s dans server.js)

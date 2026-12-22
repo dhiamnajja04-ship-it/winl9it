@@ -75,6 +75,23 @@ Matching 3004, Vérification 3005). **Prévenez Dhia si votre service utilise un
 Lost Item Service et Found Item Service, et un `userId` du User Service pour les avis, les auteurs
 de publications et les j'aime.
 
+### API Gateway et pile Docker complète
+
+Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/README.md](gateway/README.md)
+
+Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
+(aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
+instance saine · `502` instance injoignable. Routes actuelles : `/api/matches`, `/api/feedbacks`,
+`/api/posts` → `matching-service`.
+
+```bash
+docker compose up -d --build                      # à la racine : Consul + MongoDB + matching-service + gateway
+docker compose up -d --scale matching-service=2   # deux instances
+```
+
+**Pour brancher votre service sur la gateway** : inscrivez-le dans Consul (nom du service + check
+`/health`), puis donnez à Dhia le préfixe d'URL et le nom Consul à ajouter dans `gateway/src/routes.js`.
+
 ---
 
 ## User Service — Adem Nekaies
