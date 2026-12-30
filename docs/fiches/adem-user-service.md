@@ -44,4 +44,4 @@ La gateway ne connaît que trois niveaux de droits. Un ADMIN peut créer un rôl
 token contient alors `MODERATOR`. Les rôles système ne peuvent être ni supprimés ni renommés ; un rôle encore
 attribué ne peut pas être supprimé (`409`).
 
-**Tests** : 153 assertions (inscription, connexion, injection, profil, gestion ADMIN, rôles), via la gateway.
+**Tests** : 157 assertions (inscription, connexion, injection, profil, gestion ADMIN, rôles), via la gateway.

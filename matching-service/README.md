@@ -181,8 +181,8 @@ Sans cet en-tête (service seul sur le port 3004), rien ne change. Voir [`src/mi
 
 **Droits** (avec `X-User-Id` et `X-User-Role`, voir [`src/utils/permissions.js`](src/utils/permissions.js)) : modifier,
 publier, archiver ou supprimer un **avis** ou une **publication** est réservé à son **auteur**, à `MODERATOR` et à
-`ADMIN`, sinon `403`. Modifier une correspondance, changer son statut ou la supprimer est réservé à `MODERATOR`
-et `ADMIN` : la gateway le vérifie, et le service le revérifie (`requireModerator`, dans `utils/permissions.js`).
+`ADMIN`, sinon `403`. Créer une correspondance à la main (`POST /api/matches`, `POST /auto`), la modifier, changer son statut ou la
+supprimer est réservé à `MODERATOR` et `ADMIN` (les propositions normales viennent de RabbitMQ) : la gateway le vérifie, et le service le revérifie (`requireModerator`, dans `utils/permissions.js`).
 Sans ces en-têtes (port 3004), aucun contrôle.
 
 **Interface web** : bouton « Non connecté » en haut à droite pour coller un token quand l'interface est ouverte
@@ -329,14 +329,14 @@ Commandes : voir [gateway/README.md](../gateway/README.md#tester).
 
 | Méthode | URL | Action |
 |---|---|---|
-| POST | `/api/matches` | Ajouter une correspondance |
+| POST | `/api/matches` | Ajouter une correspondance à la main (**MODERATOR, ADMIN**) |
 | GET | `/api/matches` | Lister (filtres `status`, `category`, `minScore` · recherche `q` · `sort` · `page`, `limit`) |
 | GET | `/api/matches/:id` | Rechercher par id |
-| PUT | `/api/matches/:id` | Modifier (score recalculé) |
-| DELETE | `/api/matches/:id` | Supprimer (+ ses feedbacks) |
+| PUT | `/api/matches/:id` | Modifier (score recalculé) (**MODERATOR, ADMIN**) |
+| DELETE | `/api/matches/:id` | Supprimer (+ ses feedbacks) (**MODERATOR, ADMIN**) |
 | POST / GET / GET :id / PUT / DELETE | `/api/feedbacks` | CRUD MatchFeedback |
-| POST | `/api/matches/auto` | Métier — matching automatique (`?preview=true` : aperçu) |
-| PATCH | `/api/matches/:id/status` | Métier — changer le statut (`comment` optionnel) |
+| POST | `/api/matches/auto` | Métier — matching automatique (`?preview=true` : aperçu) (**MODERATOR, ADMIN**) |
+| PATCH | `/api/matches/:id/status` | Métier — changer le statut (`comment` optionnel) (**MODERATOR, ADMIN**) |
 | GET | `/api/matches/:id/history` | Métier — historique des statuts |
 | GET | `/api/matches/suggestions/:lostItemId` | Métier — suggestions |
 | GET | `/api/matches/stats` | Métier — tableau de bord |
@@ -354,10 +354,11 @@ Match — Métier, MatchFeedback — Métier, Match — Nouvelles API, Post (Ent
 Post — Commentaires) : **107 requêtes, 172 assertions**.
 
 Une deuxième collection, `postman/WinL9it-Matching-Service-Revue.postman_collection.json`, teste les corrections
-de la revue de code (**48 requêtes, 70 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
+de la revue de code (**55 requêtes, 82 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
 mal formé (400) et corps trop gros (413), rejet automatique après modification ou suppression d'un avis, objets
 d'une correspondance confirmée non modifiables, aucune proposition sur un objet déjà confirmé, rôle vérifié aussi
-par le service (un USER : `403` sur PUT, PATCH /status, DELETE). Même environnement,
+par le service (un USER : `403` sur PUT, PATCH /status, DELETE), création réservée (un USER : `403` sur
+`POST /api/matches` et `POST /auto`, même en aperçu). Même environnement,
 sur 3004 ou via la gateway :
 
 ```bash

@@ -83,9 +83,11 @@ for (const { prefix, access } of ROUTES) {
   app.use(prefix, authenticate(access));
 }
 
-// Correspondances : modifier (PUT, qui peut aussi changer le statut), changer le statut ou supprimer
-// → réservé aux modérateurs et administrateurs
+// Correspondances : créer à la main (POST, POST /auto), modifier (PUT, qui peut aussi changer le statut),
+// changer le statut ou supprimer → réservé aux modérateurs et administrateurs
+// (les propositions normales sont créées par le Matching Service lui-même, à chaque annonce reçue par RabbitMQ)
 const moderation = requireRole('MODERATOR', 'ADMIN');
+app.post(['/api/matches', '/api/matches/auto'], moderation);
 app.put('/api/matches/:id', moderation);
 app.patch('/api/matches/:id/status', moderation);
 app.delete('/api/matches/:id', moderation);

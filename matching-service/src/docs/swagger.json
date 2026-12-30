@@ -19,7 +19,7 @@
       "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches"], "summary": "Ajouter une correspondance",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchInput" } } } },
-        "responses": { "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "409": { "description": "Doublon" } }
+        "responses": { "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "403": { "description": "Réservé aux rôles MODERATOR, ADMIN" }, "409": { "description": "Doublon" } }
       },
       "get": {
         "tags": ["Matches"], "summary": "Lister les correspondances (filtres, recherche, tri, pagination)",
@@ -42,9 +42,9 @@
       "put": { "security": [{ "bearerAuth": [] }],
         "tags": ["Matches"], "summary": "Modifier une correspondance (score recalculé)",
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MatchInput" } } } },
-        "responses": { "200": { "description": "Modifiée" }, "404": { "description": "Introuvable" } }
+        "responses": { "200": { "description": "Modifiée" }, "403": { "description": "Réservé aux rôles MODERATOR, ADMIN" }, "404": { "description": "Introuvable" } }
       },
-      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Matches"], "summary": "Supprimer une correspondance", "responses": { "200": { "description": "Supprimée" }, "404": { "description": "Introuvable" } } }
+      "delete": { "security": [{ "bearerAuth": [] }], "tags": ["Matches"], "summary": "Supprimer une correspondance", "responses": { "200": { "description": "Supprimée" }, "403": { "description": "Réservé aux rôles MODERATOR, ADMIN" }, "404": { "description": "Introuvable" } } }
     },
     "/api/matches/{id}/status": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
@@ -52,7 +52,7 @@
         "tags": ["Matches — Métier"], "summary": "Changer le statut (cycle de vie PROPOSÉ → CONFIRMÉ → RESTITUÉ, ou REJETÉ)",
         "description": "Transitions autorisées : PROPOSÉ → CONFIRMÉ | REJETÉ ; CONFIRMÉ → RESTITUÉ | REJETÉ. REJETÉ et RESTITUÉ sont finaux. Confirmer une correspondance rejette automatiquement les autres propositions sur le même objet perdu ou retrouvé (champ autresRejetees).",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["status"], "properties": { "status": { "type": "string", "enum": ["PROPOSÉ", "CONFIRMÉ", "REJETÉ", "RESTITUÉ"], "example": "CONFIRMÉ" }, "comment": { "type": "string", "example": "Propriétaire identifié", "description": "Enregistré dans l'historique" } } } } } },
-        "responses": { "200": { "description": "Statut modifié" }, "400": { "description": "Statut invalide" }, "404": { "description": "Introuvable" }, "409": { "description": "Transition interdite ou objet déjà confirmé ailleurs" } }
+        "responses": { "200": { "description": "Statut modifié" }, "400": { "description": "Statut invalide" }, "403": { "description": "Réservé aux rôles MODERATOR, ADMIN" }, "404": { "description": "Introuvable" }, "409": { "description": "Transition interdite ou objet déjà confirmé ailleurs" } }
       }
     },
     "/api/matches/{id}/history": {
@@ -69,7 +69,7 @@
         "description": "Catégorie : 100 si identique, sinon 0. Description : similarité des mots (coefficient de Dice, sans accents ni mots vides). Lieu : distance GPS (Haversine), 100 − 5 points par km. Date : 100 − 10 points par jour d'écart, 0 si trouvé avant d'être perdu. ?preview=true : calcule sans enregistrer.",
         "parameters": [{ "name": "preview", "in": "query", "schema": { "type": "boolean" } }],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutoMatchInput" } } } },
-        "responses": { "200": { "description": "Aperçu (preview=true)" }, "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "409": { "description": "Paire déjà existante" } }
+        "responses": { "200": { "description": "Aperçu (preview=true)" }, "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "403": { "description": "Réservé aux rôles MODERATOR, ADMIN" }, "409": { "description": "Paire déjà existante" } }
       }
     },
     "/api/matches/stats": {

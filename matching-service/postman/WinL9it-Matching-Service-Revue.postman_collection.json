@@ -1385,6 +1385,282 @@
           }
         }
       ]
+    },
+    {
+      "name": "Sécurité — créer une correspondance : MODERATOR, ADMIN seulement",
+      "item": [
+        {
+          "name": "USER crée une correspondance (POST /api/matches) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-CR-L\",\n  \"foundItemId\": \"{{rv}}-CR-F\",\n  \"category\": \"Autre\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 60,\n    \"locationScore\": 60,\n    \"dateScore\": 60\n  },\n  \"notes\": \"Création réservée\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER lance le matching automatique (POST /auto) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/auto",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"{{rv}}-CA-L\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir à manche en bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"{{rv}}-CA-F\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir manche bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-21\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER demande un aperçu (POST /auto?preview=true) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/auto?preview=true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"{{rv}}-CA-L\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir à manche en bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"{{rv}}-CA-F\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir manche bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-21\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aucune correspondance créée par le USER",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('0 correspondance {{rv}}-C…', () => pm.expect(body.total).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches?q={{rv}}-C"
+          }
+        },
+        {
+          "name": "MODERATOR crée une correspondance → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"crMod\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "MOD-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "MODERATOR"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-CM-L\",\n  \"foundItemId\": \"{{rv}}-CM-F\",\n  \"category\": \"Autre\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 60,\n    \"locationScore\": 60,\n    \"dateScore\": 60\n  },\n  \"notes\": \"Création réservée\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "MODERATOR : aperçu du matching automatique → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Score calculé, rien d\\'enregistré', () => pm.expect(body.data.score).to.be.a('number'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "MOD-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "MODERATOR"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/auto?preview=true",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"{{rv}}-CA-L\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir à manche en bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"{{rv}}-CA-F\",\n    \"category\": \"Autre\",\n    \"description\": \"Parapluie noir manche bois\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-21\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Nettoyage : ADMIN supprime {{crMod}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{crMod}}"
+          }
+        }
+      ]
     }
   ]
 }

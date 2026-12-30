@@ -302,7 +302,82 @@
           }
         },
         {
-          "name": "USER crée une correspondance → 201",
+          "name": "USER crée une correspondance → 403 (MODERATOR, ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-ROLE-L\",\n  \"foundItemId\": \"GW-ROLE-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER lance le matching automatique → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/matches/auto",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"GW-ROLE-AL\",\n    \"category\": \"Autre\",\n    \"description\": \"Gourde bleue\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"GW-ROLE-AF\",\n    \"category\": \"Autre\",\n    \"description\": \"Gourde bleue\",\n    \"location\": {\n      \"lat\": 36.8,\n      \"lng\": 10.18\n    },\n    \"date\": \"2026-12-21\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "MODERATOR crée une correspondance → 201",
           "event": [
             {
               "listen": "test",
@@ -320,18 +395,23 @@
             "header": [
               {
                 "key": "Authorization",
-                "value": "Bearer {{token_USER}}"
+                "value": "Bearer {{token_MODERATOR}}"
               },
               {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
+            "url": "{{gw}}/api/matches",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"lostItemId\": \"GW-ROLE-L\",\n  \"foundItemId\": \"GW-ROLE-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}"
-            },
-            "url": "{{gw}}/api/matches"
+              "raw": "{\n  \"lostItemId\": \"GW-ROLE-L\",\n  \"foundItemId\": \"GW-ROLE-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test de sécurité de la gateway\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         },
         {

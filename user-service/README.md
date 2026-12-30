@@ -77,8 +77,9 @@ cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 
-→ 82 requêtes, **153 assertions** : inscription (toujours USER, 409, 400), connexion (token `{ sub, role, exp }`, 401,
-injection), accès gateway (401 sans token même en lecture, faux `X-User-Id` ignoré), profil, gestion ADMIN, rôles.
+→ 84 requêtes, **157 assertions** : inscription (toujours USER, 409, 400), connexion (token `{ sub, role, exp }`, 401,
+injection), accès gateway (401 sans token même en lecture, faux `X-User-Id` ignoré, token reconnu par le Matching
+Service : avis au nom du USER, création de correspondance `403`), profil, gestion ADMIN, rôles.
 
 ## Variables (`.env`)
 

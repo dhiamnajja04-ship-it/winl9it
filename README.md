@@ -122,14 +122,14 @@ npm run interface                                   # le parcours complet dans M
 
 | Test | Assertions |
 |---|---|
-| User Service | 153 |
+| User Service | 157 |
 | Lost Item Service | 126 |
 | Found Item Service | 143 |
 | Verification Service | 134 |
 | Notification Service | 75 |
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
-| Corrections de la revue de code (via 3000, et sur 3004 seul) | 70 |
-| Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · 503 | 94 · 3 · 4 |
+| Corrections de la revue de code (via 3000, et sur 3004 seul) | 82 |
+| Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · 503 | 97 · 3 · 4 |
 | Chemins avec «  » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
 | Interface dans Edge | 24 vérifications |
@@ -176,7 +176,7 @@ Les **correspondances** entre un objet perdu et un objet retrouvé, calculées a
 
 | Entité | CRUD | Métier |
 |---|---|---|
-| **Match** | `/api/matches` — recherche `q`, tri, pagination | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **correspondances automatiques** (RabbitMQ : score ≥ 50 et au moins un mot commun) et `POST /auto` · cycle `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` · historique · un objet dans une seule correspondance confirmée (les concurrentes sont rejetées) · publie `match.created` · reçoit `verification.approved` / `.returned` |
+| **Match** | `/api/matches` — recherche `q`, tri, pagination | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **correspondances automatiques** (RabbitMQ : score ≥ 50 et au moins un mot commun) et `POST /auto` (MODERATOR, ADMIN) · cycle `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` · historique · un objet dans une seule correspondance confirmée (les concurrentes sont rejetées) · publie `match.created` · reçoit `verification.approved` / `.returned` |
 | **MatchFeedback** | `/api/feedbacks` | 1 avis par utilisateur et par correspondance · rejet automatique si ≥ 3 avis et < 50 % positifs · fiabilité, précision globale |
 | **Post** | `/api/posts` | Publication d'une correspondance confirmée · `BROUILLON → PUBLIÉ → ARCHIVÉ` · j'aime, commentaires, vues, fil par popularité |
 

@@ -676,7 +676,7 @@
           }
         },
         {
-          "name": "Le token du User Service est accepté par matching-service → 201",
+          "name": "Un ADMIN prépare une correspondance → 201",
           "event": [
             {
               "listen": "test",
@@ -684,8 +684,45 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
-                  "const body = pm.response.json();",
-                  "pm.collectionVariables.set(\"usrMatch\", body.data._id);"
+                  "pm.collectionVariables.set(\"usrMatch\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"USR-L-{{run}}\",\n  \"foundItemId\": \"USR-F-{{run}}\",\n  \"category\": \"Clés\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Le token du User Service est reconnu : créer une correspondance → 403 (et non 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"MODERATOR, ADMIN\"));"
                 ]
               }
             }
@@ -705,7 +742,45 @@
             "url": "{{baseUrl}}/api/matches",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"lostItemId\": \"USR-L-{{run}}\",\n  \"foundItemId\": \"USR-F-{{run}}\",\n  \"category\": \"Clés\"\n}",
+              "raw": "{\n  \"lostItemId\": \"USR-L2-{{run}}\",\n  \"foundItemId\": \"USR-F2-{{run}}\",\n  \"category\": \"Clés\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… et accepté par matching-service : le USER donne son avis → 201, à son nom",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.test('Avis au nom du USER du token', () => pm.expect(pm.response.json().data.userId).to.eql(pm.collectionVariables.get('userId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/feedbacks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{usrMatch}}\",\n  \"userId\": \"QUELQU-UN-D-AUTRE\",\n  \"isCorrect\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
