@@ -1,7 +1,7 @@
 # Fiche de révision — Dhia Mnajja · Matching Service (3004) et API Gateway (3000)
 
 **Matching Service** : les **correspondances** entre objets perdus et retrouvés. À chaque annonce reçue par RabbitMQ,
-il compare, calcule un score sur 4 critères et crée une proposition si le score atteint 50 ; il gère aussi les avis
+il compare, calcule un score sur 4 critères et crée une proposition si le score atteint 50 et si les descriptions ont au moins un mot commun ; il gère aussi les avis
 et les publications. **API Gateway** : le **point d'entrée unique** (et l'interface), qui contrôle chaque requête et
 trouve le bon service grâce à Consul.
 
@@ -24,6 +24,8 @@ trouve le bon service grâce à Consul.
 Quatre critères sur 100 : catégorie (30 %), description (30 % : mots communs, sans les mots vides ni les accents), lieu
 (20 % : distance GPS, formule de Haversine) et date (20 % : écart en jours). Le score est la moyenne pondérée. Seuil :
 50 (`MATCH_THRESHOLD`). On ne compare que les objets de l'autre type et de la même catégorie.
+Et au moins **un mot commun** : comme seule la même catégorie est comparée, elle donne toujours ses 30 points ; sans
+cette règle, un appareil photo et un iPhone proches dans le temps et l'espace dépassaient 50 sans un seul mot commun.
 
 **2. Comment la gateway trouve-t-elle un service ?**
 Elle demande à Consul les instances **saines** (check `/health` toutes les 10 s) et en choisit une à tour de rôle.

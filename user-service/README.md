@@ -73,7 +73,7 @@ Collection [postman/WinL9it-User-Service.postman_collection.json](postman/WinL9i
 **via la gateway** (inscriptions et connexions réelles, puis suppression des comptes de test) :
 
 ```bash
-cd gateway && npm run token -- --postman && cd ..
+cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 

@@ -53,7 +53,7 @@ Collection [postman/WinL9it-Notification-Service.postman_collection.json](postma
 demande refusée → demande approuvée), la collection attend chaque effet RabbitMQ :
 
 ```bash
-cd gateway && npm run token -- --postman && cd ..
+cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run notification-service/postman/WinL9it-Notification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 

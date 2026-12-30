@@ -266,7 +266,7 @@ sont lus dans les copies reçues (`Item`) ; si aucun n'est connu, rien n'est pub
 |---|---|
 | **Copie minimale** de chaque objet | collection `items` (`type` LOST / FOUND + champs du message) ; on ne lit jamais la base des autres services |
 | **Comparaison** | avec les objets de l'**autre type** et de la **même catégorie**, avec le calcul existant (`computeCriteria` + `computeScore`, comme `POST /api/matches/auto`) |
-| **Création** | correspondance `PROPOSÉ` si score ≥ `MATCH_THRESHOLD` (50), historique « Création automatique (RabbitMQ, …) » ; pas de proposition sur un objet déjà confirmé ailleurs |
+| **Création** | correspondance `PROPOSÉ` si score ≥ `MATCH_THRESHOLD` (50) **et au moins un mot commun** dans les descriptions (la catégorie, toujours identique ici, donne 30 points : sans cette règle, deux objets sans rapport mais proches dans le temps et l'espace dépassaient 50), historique « Création automatique (RabbitMQ, …) » ; pas de proposition sur un objet déjà confirmé ailleurs |
 | **Message reçu deux fois** | aucun doublon : index unique sur la copie (`type` + `itemId`) et sur la paire (`lostItemId` + `foundItemId`) |
 | **Message invalide** | déposé dans la file `matching-service.items.errors` avec la raison (en-tête `x-error`), sans bloquer les suivants |
 | **Accusé de réception** | `ack` seulement après le traitement : si une instance s'arrête avant, RabbitMQ redonne le message |

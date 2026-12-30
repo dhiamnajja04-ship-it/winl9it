@@ -53,7 +53,7 @@ Documents : [contrats entre services](docs/CONTRATS.md) (routes, champs, rôles,
 
 | Événement | Publié par | Effet |
 |---|---|---|
-| `lost-item.created` / `found-item.created` | Lost / Found Item | le Matching Service compare et crée les correspondances `PROPOSÉ` (score ≥ 50) |
+| `lost-item.created` / `found-item.created` | Lost / Found Item | le Matching Service compare et crée les correspondances `PROPOSÉ` (score ≥ 50 et au moins un mot commun) |
 | `lost-item.deleted` / `found-item.deleted` | Lost / Found Item | le Matching Service oublie l'annonce et rejette ses propositions |
 | `match.created` | Matching | notification « Correspondance trouvée » aux deux auteurs |
 | `verification.approved` | Verification | correspondance `CONFIRMÉ` ; notification « Demande approuvée » |
@@ -115,7 +115,7 @@ Toutes les collections Postman passent **par la gateway** (comme l'interface) ; 
 test et les suppriment à la fin. Détails et commandes : [tests/README.md](tests/README.md).
 
 ```bash
-cd gateway && npm run token -- --postman && cd ..   # tokens de test (2 h)
+cd gateway && npm install && npm run token -- --postman && cd ..   # tokens de test (2 h)
 cd tests && npm install && npm run all              # toutes les collections, tableau des résultats
 npm run interface                                   # le parcours complet dans Microsoft Edge
 ```
@@ -175,7 +175,7 @@ Les **correspondances** entre un objet perdu et un objet retrouvé, calculées a
 
 | Entité | CRUD | Métier |
 |---|---|---|
-| **Match** | `/api/matches` — recherche `q`, tri, pagination | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **correspondances automatiques** (RabbitMQ, seuil 50) et `POST /auto` · cycle `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` · historique · un objet dans une seule correspondance confirmée (les concurrentes sont rejetées) · publie `match.created` · reçoit `verification.approved` / `.returned` |
+| **Match** | `/api/matches` — recherche `q`, tri, pagination | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **correspondances automatiques** (RabbitMQ : score ≥ 50 et au moins un mot commun) et `POST /auto` · cycle `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` · historique · un objet dans une seule correspondance confirmée (les concurrentes sont rejetées) · publie `match.created` · reçoit `verification.approved` / `.returned` |
 | **MatchFeedback** | `/api/feedbacks` | 1 avis par utilisateur et par correspondance · rejet automatique si ≥ 3 avis et < 50 % positifs · fiabilité, précision globale |
 | **Post** | `/api/posts` | Publication d'une correspondance confirmée · `BROUILLON → PUBLIÉ → ARCHIVÉ` · j'aime, commentaires, vues, fil par popularité |
 

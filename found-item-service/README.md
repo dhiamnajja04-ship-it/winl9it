@@ -82,7 +82,7 @@ Collection [postman/WinL9it-Found-Item-Service.postman_collection.json](postman/
 **via la gateway**, lancée **depuis la racine du dépôt** (les photos de test sont dans `tests/files/`) :
 
 ```bash
-cd gateway && npm run token -- --postman && cd ..
+cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run found-item-service/postman/WinL9it-Found-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 

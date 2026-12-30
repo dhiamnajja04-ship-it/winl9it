@@ -7,7 +7,7 @@ Chaque collection crée ses propres comptes et annonces (adresses `@test.tn`) et
 
 ```bash
 docker compose up -d --build               # à la racine
-cd gateway && npm run token -- --postman   # tokens de test (USER, MODERATOR, ADMIN…), valables 2 h
+cd gateway && npm install && npm run token -- --postman   # tokens de test (USER, MODERATOR, ADMIN…), valables 2 h
 cd ../tests && npm install                 # newman et playwright-core
 ```
 

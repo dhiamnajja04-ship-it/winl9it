@@ -80,7 +80,7 @@ Collection [postman/WinL9it-Verification-Service.postman_collection.json](postma
 refus, approbation, remise ; les effets RabbitMQ sont attendus (la requête est répétée jusqu'au résultat) :
 
 ```bash
-cd gateway && npm run token -- --postman && cd ..
+cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run verification-service/postman/WinL9it-Verification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 

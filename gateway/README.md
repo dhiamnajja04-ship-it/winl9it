@@ -81,6 +81,7 @@ Le token n'est jamais écrit (un `token=` dans l'URL est masqué par `***`).
 
 ```bash
 cd gateway
+npm install                  # une fois : les dépendances du script (dotenv, jsonwebtoken)
 npm run token                # un token par rôle : USER (USER-001), MODERATOR (MOD-001), ADMIN (ADMIN-001), valables 2 h
 npm run token -- --expired   # les mêmes, déjà expirés
 npm run token -- --postman   # postman/tokens.postman_globals.json pour newman (jamais commité)
@@ -146,6 +147,7 @@ seulement l'identité vérifiée (`X-User-Id`, `X-User-Role`).
 
 ```bash
 cd gateway
+npm install                  # une fois
 npm run token -- --postman
 
 # Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur (60 requêtes, 82 assertions)

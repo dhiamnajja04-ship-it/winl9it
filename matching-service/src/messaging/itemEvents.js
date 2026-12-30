@@ -12,7 +12,8 @@ const InvalidMessage = require('./InvalidMessage');
  *   1. vérifier le message ;
  *   2. garder une copie minimale de l'objet ;
  *   3. le comparer aux objets de l'autre type et de même catégorie (calcul de score existant) ;
- *   4. créer une correspondance PROPOSÉ si le score atteint le seuil (MATCH_THRESHOLD, 50 par défaut),
+ *   4. créer une correspondance PROPOSÉ si le score atteint le seuil (MATCH_THRESHOLD, 50 par défaut)
+ *      ET si les descriptions ont au moins un mot en commun,
  *      puis publier match.created (notification aux deux auteurs).
  * Un message reçu deux fois ne crée aucun doublon (index uniques sur la copie et sur la paire).
  */
@@ -87,7 +88,10 @@ async function handleItemMessage(routingKey, content) {
     const found = type === 'LOST' ? other : item;
     const { criteria, details } = computeCriteria(lost, found);
     const score = computeScore(criteria);
-    if (score < THRESHOLD) {
+    // Sous le seuil, ou AUCUN mot en commun : pas de proposition. Comme on ne compare que la même catégorie,
+    // la catégorie donne toujours ses 30 points ; avec une date et un lieu proches, deux objets sans rapport
+    // (un appareil photo et un iPhone) dépasseraient le seuil de 50 sans un seul mot commun.
+    if (score < THRESHOLD || details.motsCommuns.length === 0) {
       summary.belowThreshold++;
       continue;
     }
