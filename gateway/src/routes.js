@@ -23,8 +23,10 @@ const ROUTES = [
   // Lost Item Service — Feres
   { prefix: '/api/lost-items', service: 'lost-item-service', access: 'read' },
 
+  // Found Item Service — Aymen
+  { prefix: '/api/found-items', service: 'found-item-service', access: 'read' },
+
   // À décommenter quand chaque service sera prêt
-  // { prefix: '/api/found-items', service: 'found-item-service', access: 'read' },        // Aymen — port 3003
   // { prefix: '/api/verifications', service: 'verification-service', access: 'private' }, // Yassine — port 3005
   // { prefix: '/api/notifications', service: 'notification-service', access: 'private' }, // port 3006
 ];

@@ -7,7 +7,7 @@ Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker
 |---|---|---|
 | Adem Nekaies | User Service | `integration` |
 | Feres Ajili | Lost Item Service | `integration` |
-| Aymen Manai | Found Item Service | |
+| Aymen Manai | Found Item Service | `integration` |
 | Dhia Mnajja | Matching Service | `matching-service` |
 | Yassine Ghali | Vérification Service | |
 
@@ -83,7 +83,7 @@ Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/READM
 Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
 (aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
 instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
-(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/matches`, `/api/feedbacks`,
+(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/matches`, `/api/feedbacks`,
 `/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
@@ -188,7 +188,16 @@ Tests (via la gateway, depuis la racine) : `npx newman run lost-item-service/pos
 
 ## Found Item Service — Aymen Manai
 
-> _À compléter par Aymen : dossier, branche, port, base, entités (CRUD + métier), commandes pour lancer et tester._
+Dossier : [`found-item-service/`](found-item-service/) · Port : **3003** · Base : `winl9it_found_db` · Détails : [found-item-service/README.md](found-item-service/README.md)
+
+Rôle : les annonces d'objets retrouvés, leurs photos et leur **détail secret** ; même API que le Lost Item Service.
+
+| Entité | CRUD | Métier |
+|---|---|---|
+| **FoundItem** | `/api/found-items` (lecture publique) | Comme LostItem + `secretDetail` obligatoire : visible seulement par l'auteur, MODERATOR, ADMIN ; jamais dans les listes, la recherche ni l'événement · publie `found-item.created` / `found-item.deleted` · `verification.returned` ferme l'annonce |
+| **FoundItemMedia** | `/api/found-items/:id/media` | JPEG / PNG, 2 Mo, 5 par annonce |
+
+Tests (via la gateway, depuis la racine) : `npx newman run found-item-service/postman/WinL9it-Found-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **143 assertions**.
 
 ---
 

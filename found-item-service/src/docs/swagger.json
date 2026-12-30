@@ -1,0 +1,825 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WinL9it — Found Item Service",
+    "version": "1.0.0",
+    "description": "Annonces d'objet retrouvé : CRUD, recherche, filtres, pagination, statut, photos JPEG / PNG (2 Mo, 5 par annonce).\n\nÀ chaque création, l'événement RabbitMQ `found-item.created` est publié (boîte d'envoi : il part plus tard si RabbitMQ est éteint) ; `verification.returned` ferme l'annonce.\n\n**secretDetail** n'est visible que par l'auteur, un MODERATOR ou un ADMIN ; jamais dans les listes ni dans les événements.\n\nVia la gateway (http://localhost:3000) : lecture publique, écriture avec token (bouton **Authorize**). Modifier, supprimer ou ajouter une photo : auteur, MODERATOR ou ADMIN."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Même adresse que cette page (gateway ou service)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Annonces"
+    },
+    {
+      "name": "Photos"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "schemas": {
+      "FoundItemInput": {
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "category",
+          "location",
+          "date",
+          "secretDetail"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "iPhone noir trouvé",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "example": "Téléphone noir avec coque rouge trouvé sur un banc",
+            "minLength": 10,
+            "maxLength": 2000
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "Accessoires",
+              "Clés",
+              "Électronique",
+              "Documents",
+              "Vêtements",
+              "Portefeuille",
+              "Autre"
+            ]
+          },
+          "location": {
+            "type": "object",
+            "required": [
+              "lat",
+              "lng"
+            ],
+            "properties": {
+              "lat": {
+                "type": "number",
+                "example": 36.8065
+              },
+              "lng": {
+                "type": "number",
+                "example": 10.1815
+              }
+            }
+          },
+          "place": {
+            "type": "string",
+            "example": "Gare de Tunis",
+            "maxLength": 100
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-20",
+            "description": "Date de la découverte (pas dans le futur)"
+          },
+          "secretDetail": {
+            "type": "string",
+            "example": "Fond d'écran : photo d'un chat roux",
+            "minLength": 3,
+            "maxLength": 200,
+            "description": "Détail que seul le vrai propriétaire connaît : jamais visible publiquement"
+          }
+        }
+      },
+      "FoundItem": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "title",
+              "description",
+              "category",
+              "location",
+              "date",
+              "secretDetail"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "example": "iPhone noir trouvé",
+                "minLength": 3,
+                "maxLength": 100
+              },
+              "description": {
+                "type": "string",
+                "example": "Téléphone noir avec coque rouge trouvé sur un banc",
+                "minLength": 10,
+                "maxLength": 2000
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "Accessoires",
+                  "Clés",
+                  "Électronique",
+                  "Documents",
+                  "Vêtements",
+                  "Portefeuille",
+                  "Autre"
+                ]
+              },
+              "location": {
+                "type": "object",
+                "required": [
+                  "lat",
+                  "lng"
+                ],
+                "properties": {
+                  "lat": {
+                    "type": "number",
+                    "example": 36.8065
+                  },
+                  "lng": {
+                    "type": "number",
+                    "example": 10.1815
+                  }
+                }
+              },
+              "place": {
+                "type": "string",
+                "example": "Gare de Tunis",
+                "maxLength": 100
+              },
+              "date": {
+                "type": "string",
+                "format": "date",
+                "example": "2026-12-20",
+                "description": "Date de la découverte (pas dans le futur)"
+              },
+              "secretDetail": {
+                "type": "string",
+                "example": "Fond d'écran : photo d'un chat roux",
+                "minLength": 3,
+                "maxLength": 200,
+                "description": "Détail que seul le vrai propriétaire connaît : jamais visible publiquement"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "_id": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "OUVERTE",
+                  "ARCHIVÉE",
+                  "FERMÉE"
+                ]
+              },
+              "userId": {
+                "type": "string",
+                "description": "Auteur (utilisateur du token)"
+              },
+              "closedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "photos": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Media"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Media": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png"
+            ]
+          },
+          "size": {
+            "type": "integer"
+          },
+          "originalName": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "example": "/api/found-items/<id>/media/<mediaId>"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "example": false
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/found-items": {
+      "get": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Liste (publique) : recherche, filtres, tri, pagination",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Recherche dans le titre, la description et le lieu"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Catégorie"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "OUVERTE, ARCHIVÉE ou FERMÉE"
+          },
+          {
+            "name": "userId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Auteur"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Date de la découverte minimale (AAAA-MM-JJ)"
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Date de la découverte maximale"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "recent (défaut), ancien, date"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Page (1 par défaut)"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Par page (20 par défaut, 100 maximum)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste paginée { total, page, pages, data }"
+          },
+          "400": {
+            "description": "Paramètre invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Créer une annonce d'objet retrouvé (publie found-item.created)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Créée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Données invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Connexion requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/found-items/mine": {
+      "get": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Mes annonces",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste paginée"
+          },
+          "401": {
+            "description": "Connexion requise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/found-items/{id}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Détail (public) — secretDetail seulement pour l'auteur, MODERATOR, ADMIN",
+        "responses": {
+          "200": {
+            "description": "Annonce + photos"
+          },
+          "400": {
+            "description": "Id invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Modifier (auteur, MODERATOR, ADMIN)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundItemInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Modifiée"
+          },
+          "400": {
+            "description": "Données invalides",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droit insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Annonce fermée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Supprimer, avec ses photos (auteur, MODERATOR, ADMIN)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Supprimée"
+          },
+          "403": {
+            "description": "Droit insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/found-items/{id}/status": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Annonces"
+        ],
+        "summary": "Changer le statut : OUVERTE ⇄ ARCHIVÉE, OUVERTE → FERMÉE",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "OUVERTE",
+                      "ARCHIVÉE",
+                      "FERMÉE"
+                    ]
+                  },
+                  "comment": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Statut changé"
+          },
+          "400": {
+            "description": "Statut invalide",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droit insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Transition interdite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/found-items/{id}/media": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Ajouter une photo JPEG ou PNG (2 Mo maximum, 5 par annonce)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "photo"
+                ],
+                "properties": {
+                  "photo": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Photo ajoutée"
+          },
+          "400": {
+            "description": "Photo manquante",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Droit insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "5 photos maximum, ou annonce fermée",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Photo trop grosse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Ni JPEG ni PNG",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/found-items/{id}/media/{mediaId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/id"
+        },
+        {
+          "name": "mediaId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "L'image (publique)",
+        "responses": {
+          "200": {
+            "description": "Image",
+            "content": {
+              "image/jpeg": {},
+              "image/png": {}
+            }
+          },
+          "404": {
+            "description": "Introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Photos"
+        ],
+        "summary": "Supprimer une photo (auteur, MODERATOR, ADMIN)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Supprimée"
+          },
+          "403": {
+            "description": "Droit insuffisant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Introuvable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
