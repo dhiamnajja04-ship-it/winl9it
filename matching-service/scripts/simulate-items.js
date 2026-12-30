@@ -13,8 +13,9 @@
  */
 require('dotenv').config();
 const amqp = require('amqplib');
+const { rabbitmqUrl, hidePassword } = require('../src/config/rabbitmqUrl');
 
-const URL = process.env.RABBITMQ_URL || 'amqp://winl9it:winl9it@localhost:5672';
+const URL = rabbitmqUrl(); // RABBITMQ_USER / RABBITMQ_PASS du fichier .env
 const EXCHANGE = 'winl9it.events';
 const [scenario = 'match', countArg] = process.argv.slice(2);
 const RUN = Date.now().toString(36).toUpperCase(); // ids uniques à chaque lancement
@@ -85,7 +86,7 @@ const SCENARIOS = {
   const messages = SCENARIOS[scenario]();
 
   const connection = await amqp.connect(URL).catch((err) => {
-    console.error(`❌ RabbitMQ injoignable (${URL.replace(/\/\/.*@/, '//***@')}) : ${err.message || err.code || err}`);
+    console.error(`❌ RabbitMQ injoignable (${hidePassword(URL)}) : ${err.message || err.code || err}`);
     process.exit(1);
   });
   const channel = await connection.createConfirmChannel();

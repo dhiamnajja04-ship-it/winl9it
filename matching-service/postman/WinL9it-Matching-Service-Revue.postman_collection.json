@@ -1,0 +1,1139 @@
+{
+  "info": {
+    "name": "WinL9it — Matching Service (corrections de la revue)",
+    "description": "Tests des corrections : n° 2 (paramètres d'URL), n° 3 (rejet automatique après modification ou suppression d'un avis), n° 4 (objets d'une correspondance confirmée), n° 7 (corps invalide), n° 11 (pas de proposition sur un objet déjà confirmé). Environnement « WinL9it - Local » ; via la gateway : --env-var baseUrl=http://localhost:3000 et -g ../gateway/postman/tokens.postman_globals.json.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Via l'API Gateway (port 3000) : ajoute le token JWT de l'utilisateur de la requête",
+          "// (userId / authorId du corps ou de l'URL), sinon le token par défaut (ADMIN).",
+          "// Les tokens viennent de gateway/postman/tokens.postman_globals.json (npm run token -- --postman).",
+          "// Sans ces tokens (service seul sur le port 3004), ce script ne fait rien.",
+          "const fallback = pm.variables.get(\"token_default\");",
+          "if (fallback && !pm.request.headers.has(\"Authorization\")) {",
+          "  let user;",
+          "  try {",
+          "    const body = JSON.parse(pm.variables.replaceIn((pm.request.body && pm.request.body.raw) || \"{}\"));",
+          "    user = body.userId || body.authorId;",
+          "  } catch (e) {}",
+          "  if (!user) {",
+          "    const param = pm.request.url.query.find((p) => p.key === \"userId\" || p.key === \"authorId\");",
+          "    user = param && pm.variables.replaceIn(param.value);",
+          "  }",
+          "  const token = (user && pm.variables.get(\"token_\" + user)) || fallback;",
+          "  pm.request.headers.upsert({ key: \"Authorization\", value: \"Bearer \" + token });",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "rv",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Préparation",
+      "item": [
+        {
+          "name": "Référence unique de ce lancement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"rv\", \"RV-\" + Date.now().toString(36).toUpperCase());"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 2 — Paramètres d'URL : pas d'opérateurs MongoDB",
+      "item": [
+        {
+          "name": "?status[$ne]=PROPOSÉ → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Paramètre invalide : status\", () => pm.expect(pm.response.json().message).to.include(\"Paramètre invalide : status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches?status[$ne]=PROPOSÉ"
+          }
+        },
+        {
+          "name": "?authorId[$regex]=.* → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Paramètre invalide : authorId\", () => pm.expect(pm.response.json().message).to.include(\"Paramètre invalide : authorId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/posts?authorId[$regex]=.*"
+          }
+        },
+        {
+          "name": "?matchId[$ne]=x → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Paramètre invalide : matchId\", () => pm.expect(pm.response.json().message).to.include(\"Paramètre invalide : matchId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/feedbacks?matchId[$ne]=x"
+          }
+        },
+        {
+          "name": "Filtre normal ?status=PROPOSÉ → 200, uniquement PROPOSÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"toutes PROPOSÉ\", () => pm.expect(pm.response.json().data.every((m) => m.status === \"PROPOSÉ\")).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches?status=PROPOSÉ&limit=20"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 7 — Corps de requête invalide",
+      "item": [
+        {
+          "name": "JSON mal formé → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : JSON invalide\", () => pm.expect(pm.response.json().message).to.include(\"JSON invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lostItemId\": \"X\","
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Corps de plus de 100 Ko → 413",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"big\", \"x\".repeat(150000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 413\", () => pm.response.to.have.status(413));",
+                  "pm.test(\"Réponse JSON\", () => pm.expect(pm.response.json().success).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"notes\": \"{{big}}\"}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 3 — Rejet automatique après modification d'un avis",
+      "item": [
+        {
+          "name": "Créer une proposition",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ar\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-AR-L\",\n  \"foundItemId\": \"{{rv}}-AR-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Avis de USER-A (positif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ar_USER-A\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ar}}\",\n  \"userId\": \"USER-A\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "Avis de USER-B (positif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ar_USER-B\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ar}}\",\n  \"userId\": \"USER-B\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "Avis de USER-C (positif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ar_USER-C\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ar}}\",\n  \"userId\": \"USER-C\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "USER-A passe son avis en négatif → 67 % positifs, PROPOSÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"matchStatus = PROPOSÉ\", () => pm.expect(pm.response.json().matchStatus).to.eql(\"PROPOSÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"USER-A\",\n  \"isCorrect\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks/{{ar_USER-A}}"
+          }
+        },
+        {
+          "name": "USER-B passe son avis en négatif → 33 % positifs, REJETÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"matchStatus = REJETÉ\", () => pm.expect(pm.response.json().matchStatus).to.eql(\"REJETÉ\"));",
+                  "pm.test(\"Message : rejetée automatiquement\", () => pm.expect(pm.response.json().message).to.include(\"rejetée automatiquement\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"USER-B\",\n  \"isCorrect\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks/{{ar_USER-B}}"
+          }
+        },
+        {
+          "name": "Historique : rejet automatique tracé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"dernier commentaire = Rejet automatique\", () => pm.expect(pm.response.json().data.slice(-1)[0].comment).to.include(\"Rejet automatique\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ar}}/history"
+          }
+        },
+        {
+          "name": "Nettoyage : supprimer {{ar}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ar}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 3 — Rejet automatique après suppression d'un avis",
+      "item": [
+        {
+          "name": "Créer une proposition",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ard\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-ARD-L\",\n  \"foundItemId\": \"{{rv}}-ARD-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Avis de USER-A (positif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ard_USER-A\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ard}}\",\n  \"userId\": \"USER-A\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "Avis de USER-B (positif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ard_USER-B\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ard}}\",\n  \"userId\": \"USER-B\",\n  \"isCorrect\": true,\n  \"rating\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "Avis de USER-C (négatif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ard_USER-C\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ard}}\",\n  \"userId\": \"USER-C\",\n  \"isCorrect\": false,\n  \"rating\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "Avis de USER-D (négatif)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ard_USER-D\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{ard}}\",\n  \"userId\": \"USER-D\",\n  \"isCorrect\": false,\n  \"rating\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/feedbacks"
+          }
+        },
+        {
+          "name": "4 avis, 50 % positifs → toujours PROPOSÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"status = PROPOSÉ\", () => pm.expect(pm.response.json().data.status).to.eql(\"PROPOSÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ard}}"
+          }
+        },
+        {
+          "name": "Supprimer l'avis positif de USER-A → 33 % positifs, REJETÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"matchStatus = REJETÉ\", () => pm.expect(pm.response.json().matchStatus).to.eql(\"REJETÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/feedbacks/{{ard_USER-A}}"
+          }
+        },
+        {
+          "name": "Nettoyage : supprimer {{ard}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ard}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 4 — Objets d'une correspondance confirmée",
+      "item": [
+        {
+          "name": "Créer puis confirmer une correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ex\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-EX-L\",\n  \"foundItemId\": \"{{rv}}-EX-F\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Confirmer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{ex}}/status"
+          }
+        },
+        {
+          "name": "Changer son objet perdu → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message : ne peuvent plus être changés\", () => pm.expect(pm.response.json().message).to.include(\"ne peuvent plus être changés\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-EX-AUTRE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{ex}}"
+          }
+        },
+        {
+          "name": "Changer son objet retrouvé → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"foundItemId\": \"{{rv}}-EX-AUTRE\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{ex}}"
+          }
+        },
+        {
+          "name": "Les objets n'ont pas changé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lostItemId et foundItemId inchangés\", () => { const m = pm.response.json().data; pm.expect(m.lostItemId).to.eql(pm.collectionVariables.get(\"rv\") + \"-EX-L\"); pm.expect(m.foundItemId).to.eql(pm.collectionVariables.get(\"rv\") + \"-EX-F\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ex}}"
+          }
+        },
+        {
+          "name": "Modifier les notes reste possible → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"notes\": \"Notes modifiées après confirmation\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{ex}}"
+          }
+        },
+        {
+          "name": "Nettoyage : supprimer {{ex}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ex}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "N° 11 — Pas de proposition sur un objet déjà confirmé",
+      "item": [
+        {
+          "name": "Créer puis confirmer L ↔ F1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"tk\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L\",\n  \"foundItemId\": \"{{rv}}-TK-F1\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Confirmer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{tk}}/status"
+          }
+        },
+        {
+          "name": "POST L ↔ F2 (objet perdu déjà confirmé) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message : déjà partie d'une correspondance confirmée\", () => pm.expect(pm.response.json().message).to.include(\"déjà partie d'une correspondance confirmée\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L\",\n  \"foundItemId\": \"{{rv}}-TK-F2\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "POST L2 ↔ F1 (objet retrouvé déjà confirmé) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L2\",\n  \"foundItemId\": \"{{rv}}-TK-F1\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "Matching automatique L ↔ F3 → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"{{rv}}-TK-L\",\n    \"category\": \"Accessoires\",\n    \"description\": \"Sac à dos noir Eastpak\",\n    \"location\": {\n      \"lat\": 36.8992,\n      \"lng\": 10.1894\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"{{rv}}-TK-F3\",\n    \"category\": \"Accessoires\",\n    \"description\": \"Sac à dos noir Eastpak\",\n    \"location\": {\n      \"lat\": 36.8992,\n      \"lng\": 10.1894\n    },\n    \"date\": \"2026-12-20\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/auto"
+          }
+        },
+        {
+          "name": "Aperçu du matching automatique (preview) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lost\": {\n    \"id\": \"{{rv}}-TK-L\",\n    \"category\": \"Accessoires\",\n    \"description\": \"Sac à dos noir Eastpak\",\n    \"location\": {\n      \"lat\": 36.8992,\n      \"lng\": 10.1894\n    },\n    \"date\": \"2026-12-20\"\n  },\n  \"found\": {\n    \"id\": \"{{rv}}-TK-F3\",\n    \"category\": \"Accessoires\",\n    \"description\": \"Sac à dos noir Eastpak\",\n    \"location\": {\n      \"lat\": 36.8992,\n      \"lng\": 10.1894\n    },\n    \"date\": \"2026-12-20\"\n  }\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/auto?preview=true"
+          }
+        },
+        {
+          "name": "Créer une autre proposition L3 ↔ F4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"tk2\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L3\",\n  \"foundItemId\": \"{{rv}}-TK-F4\",\n  \"category\": \"Accessoires\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 80,\n    \"locationScore\": 90,\n    \"dateScore\": 70\n  },\n  \"notes\": \"Test des corrections de la revue\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches"
+          }
+        },
+        {
+          "name": "PUT : remplacer L3 par L (déjà confirmé) → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message : déjà partie d'une correspondance confirmée\", () => pm.expect(pm.response.json().message).to.include(\"déjà partie d'une correspondance confirmée\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{tk2}}"
+          }
+        },
+        {
+          "name": "PUT : remplacer L3 par un objet libre → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"lostItemId modifié\", () => pm.expect(pm.response.json().data.lostItemId).to.eql(pm.collectionVariables.get(\"rv\") + \"-TK-L5\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-TK-L5\"\n}"
+            },
+            "url": "{{baseUrl}}/api/matches/{{tk2}}"
+          }
+        },
+        {
+          "name": "Nettoyage : supprimer {{tk}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{tk}}"
+          }
+        },
+        {
+          "name": "Nettoyage : supprimer {{tk2}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{tk2}}"
+          }
+        }
+      ]
+    }
+  ]
+}

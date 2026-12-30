@@ -23,6 +23,7 @@ Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker
 
 - **Node.js 18+** et npm
 - **MongoDB** en local sur `localhost:27017` (service Windows « MongoDB »)
+- **Docker Desktop** pour la pile complète (Consul, MongoDB, RabbitMQ, services, gateway)
 - **Postman** (ou `npx newman`) pour les tests
 
 ---
@@ -91,10 +92,15 @@ auteur, `MODERATOR` ou `ADMIN` · la gateway transmet l'utilisateur du token aux
 `X-User-Role` · interface web sur http://localhost:3000 (bouton pour coller un token).
 
 ```bash
+copy .env.example .env                            # identifiants RabbitMQ : remplir RABBITMQ_PASS (sinon refus de démarrer)
 copy gateway\.env.example gateway\.env            # puis remplir JWT_SECRET (sans secret, la gateway ne démarre pas)
 docker compose up -d --build                      # à la racine : Consul + MongoDB + RabbitMQ + matching-service + gateway
 docker compose up -d --scale matching-service=2   # deux instances
 ```
+
+Seul le port **3000** (gateway) est ouvert au réseau. MongoDB (27020), Consul (8500) et RabbitMQ (5672, 15672)
+sont réservés au PC (`127.0.0.1`) : MongoDB n'a pas de mot de passe et Consul pas d'ACL. Les conteneurs
+redémarrent seuls s'ils s'arrêtent (`restart: unless-stopped`), sauf après un `docker compose stop`.
 
 **Pour brancher votre service sur la gateway** : inscrivez-le dans Consul (nom du service + check
 `/health`), puis donnez à Dhia le préfixe d'URL et le nom Consul à ajouter dans `gateway/src/routes.js`.
@@ -108,7 +114,7 @@ En attendant : `npm run token` dans `gateway/` crée un token de test par rôle.
 
 Quand un objet perdu ou retrouvé est publié, votre service envoie un message ; le Matching Service garde une
 copie minimale de l'objet et crée tout seul les correspondances `PROPOSÉ` (score ≥ 50).
-Interface web de RabbitMQ : http://localhost:15672 (`winl9it` / `winl9it`, développement).
+Interface web de RabbitMQ : http://localhost:15672 (identifiants `RABBITMQ_USER` / `RABBITMQ_PASS` du `.env`).
 
 | | |
 |---|---|
@@ -126,6 +132,24 @@ Interface web de RabbitMQ : http://localhost:15672 (`winl9it` / `winl9it`, déve
 `matching-service.items.errors` avec la raison. Règles de chaque champ et code d'envoi (Node.js) :
 [matching-service/README.md → RabbitMQ](matching-service/README.md#rabbitmq--correspondances-automatiques).
 En attendant vos services : `npm run simulate` dans `matching-service/`.
+
+### Limites connues
+
+Points relevés à la revue de code et non corrigés pour la remise :
+
+| Limite | Où | Piste |
+|---|---|---|
+| Deux confirmations envoyées **au même instant** sur deux propositions du même objet peuvent toutes deux réussir (le contrôle d'exclusivité et l'enregistrement ne sont pas atomiques) | `matching-service/src/controllers/match.controller.js` (`checkStatusChange`) | index unique partiel ou transaction MongoDB |
+| 2 vulnérabilités **critiques** signalées par `npm audit` dans le driver `mongodb` (mongoose 8) ; le projet n'utilise ni `mongodb+srv://` ni OIDC | `matching-service/package.json` | passer à mongoose 9 (version majeure) et relancer tous les tests |
+| Sous Docker Desktop, toutes les requêtes arrivent avec la même IP (`172.18.0.1`) : la « limite par IP » est en pratique commune à tous les clients | `gateway/src/middlewares/rateLimit.js` | limiter par utilisateur du token ; `trust proxy` derrière un proxy connu |
+| JWT sans durée de vie maximale ni émetteur (`iss`) vérifié : un token valable 100 ans est accepté | `gateway/src/middlewares/auth.js` | refuser `exp` à plus de 12 h, vérifier `iss` (à convenir avec Adem) |
+| Les en-têtes `X-User-*` du client ne sont supprimés que sur les routes `/api/...` (sans effet aujourd'hui : l'interface ne sert que des fichiers statiques) | `gateway/src/app.js` | les supprimer pour toutes les requêtes |
+| Informations internes visibles : `X-Powered-By: Express`, `X-Instance` (hostname du conteneur), message d'erreur Consul renvoyé au client | `gateway/src/app.js`, `matching-service/src/app.js` | `app.disable('x-powered-by')`, messages génériques |
+| Les conteneurs tournent en `root` | les deux `Dockerfile` | `USER node` avant `CMD` |
+| Quelques exports jamais utilisés (`tokenize`, `WEIGHTS`, `parseMessage`, `ROLES`…) | `utils/`, `messaging/`, `auth.js` | les retirer, ou les garder pour de futurs tests unitaires |
+| L'ancien mot de passe RabbitMQ (`winl9it`) reste dans l'**historique** Git : il a été changé, il ne fonctionne plus | historique Git | aucun (pas de réécriture de l'historique) |
+| Après un `docker kill`, Docker relance l'instance (`restart: unless-stopped`) : les 502 durent jusqu'à ce que Consul la revoie saine | `docker-compose.yml` | — |
+| `npm run dev` pendant que la pile Docker tourne : l'instance locale se branche sur la même file RabbitMQ et traite des messages avec la base locale | `matching-service/.env` | arrêter la pile Docker, ou mettre `RABBITMQ_URL=amqp://localhost:5699` dans `.env` |
 
 ---
 

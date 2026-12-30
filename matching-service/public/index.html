@@ -939,6 +939,9 @@
       $('auth-label').textContent = !token ? 'Non connecté'
         : !info ? 'Token illisible'
         : `${info.sub} · ${info.role}${info.expired ? ' (expiré)' : ''}`;
+      // Le champ « Utilisateur » des publications suit le token (lecture seule tant qu'un token est collé)
+      $('me').readOnly = !!(info && info.sub);
+      if (info && info.sub) $('me').value = info.sub;
     }
     function toggleAuthPanel(open = $('auth-panel').hidden) {
       $('auth-panel').hidden = !open;
@@ -951,8 +954,9 @@
       setToken(token);
       toggleAuthPanel(false);
       toast(token ? 'Token enregistré pour cet onglet' : 'Aucun token : vous êtes déconnecté');
+      loadPosts(); // j'aime et boutons « Supprimer » selon le nouvel utilisateur
     });
-    $('auth-clear').addEventListener('click', () => { setToken(''); toggleAuthPanel(false); toast('Déconnecté : token effacé'); });
+    $('auth-clear').addEventListener('click', () => { setToken(''); toggleAuthPanel(false); toast('Déconnecté : token effacé'); loadPosts(); });
     paintAuth();
 
     async function api(url, options = {}) {
@@ -1368,7 +1372,8 @@
     /* ---------- Publications (entité Post) ---------- */
     let currentMatch = null;
     let postFilter = 'feed';
-    const me = () => $('me').value.trim() || 'USER-001';
+    // « Moi » = l'utilisateur du token s'il y en a un (via la gateway), sinon le champ « Utilisateur »
+    const me = () => (tokenInfo(getToken()) || {}).sub || $('me').value.trim() || 'USER-001';
     const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
     function postCard(p, i = 0) {
       const likes = p.likesCount ?? (p.likes || []).length;

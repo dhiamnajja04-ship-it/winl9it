@@ -7,13 +7,24 @@ const { rateLimit } = require('express-rate-limit');
  * changer d'IP en envoyant un faux en-tête X-Forwarded-For.
  * Les compteurs sont en mémoire : chaque instance de la gateway a les siens.
  */
-const windowS = Number(process.env.RATE_LIMIT_WINDOW_S || 60);
-const max = Number(process.env.RATE_LIMIT_MAX || 500);
+// Entier positif, sinon la valeur par défaut (un « abc » donnerait NaN et une limite imprévisible)
+function positiveInt(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const n = Number(raw);
+  if (Number.isInteger(n) && n > 0) return n;
+  console.warn(`⚠️  ${name} invalide (« ${raw} ») : ${fallback} utilisé`);
+  return fallback;
+}
+const windowS = positiveInt('RATE_LIMIT_WINDOW_S', 60);
+const max = positiveInt('RATE_LIMIT_MAX', 500);
 
-module.exports = rateLimit({
+const limiter = rateLimit({
   windowMs: windowS * 1000,
   limit: max,
   standardHeaders: 'draft-7', // en-tête RateLimit (limite, restant, remise à zéro) + Retry-After
   legacyHeaders: false,
   message: { success: false, message: `Trop de requêtes : ${max} par ${windowS} s au maximum, réessayez plus tard` },
 });
+
+module.exports = { rateLimiter: limiter, max, windowS };

@@ -3,7 +3,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const { ROUTES, UI } = require('./routes');
 const { healthyInstances, pickInstance } = require('./config/consul');
 const logger = require('./middlewares/logger');
-const rateLimiter = require('./middlewares/rateLimit');
+const { rateLimiter } = require('./middlewares/rateLimit');
 const { authenticate, requireRole } = require('./middlewares/auth');
 
 const app = express();
@@ -42,6 +42,8 @@ const proxy = createProxyMiddleware({
   changeOrigin: true,
   proxyTimeout: 10000, // un service qui ne répond pas en 10 s → 502
   logLevel: 'silent', // pas de lignes [HPM] : le middleware logger écrit déjà une ligne par requête
+  // Le token ne quitte pas la gateway : le service reçoit l'identité vérifiée (X-User-Id / X-User-Role)
+  onProxyReq: (proxyReq) => proxyReq.removeHeader('authorization'),
   // Instance choisie mais injoignable (tuée brutalement, plantée…) : 502 Bad Gateway
   onError: (err, req, res) => {
     req.proxyError = err.code || err.message; // affiché au bout de la ligne de journal

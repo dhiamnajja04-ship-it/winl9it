@@ -2,6 +2,7 @@ const Item = require('../models/Item');
 const Match = require('../models/Match');
 const { computeCriteria, validateItem } = require('../utils/similarity');
 const { computeScore } = require('../utils/scoring');
+const { isTaken } = require('../utils/exclusivity');
 
 /**
  * Traitement des messages « objet perdu publié » et « objet retrouvé publié » (RabbitMQ) :
@@ -13,7 +14,17 @@ const { computeScore } = require('../utils/scoring');
  */
 const TYPES = { 'lost-item.created': 'LOST', 'found-item.created': 'FOUND' };
 const CATEGORIES = Match.schema.path('category').enumValues;
-const THRESHOLD = Number(process.env.MATCH_THRESHOLD || 50);
+
+// Seuil : un nombre entre 0 et 100, sinon 50. (Avec Number('abc') = NaN, « score < NaN » serait
+// toujours faux : toutes les paires seraient créées.)
+function readThreshold(raw = process.env.MATCH_THRESHOLD) {
+  if (raw === undefined || raw === '') return 50;
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 0 && n <= 100) return n;
+  console.warn(`⚠️  MATCH_THRESHOLD invalide (« ${raw} ») : seuil de 50 utilisé`);
+  return 50;
+}
+const THRESHOLD = readThreshold();
 
 /** Message impossible à traiter (il ira dans la file d'erreurs, sans bloquer les autres) */
 class InvalidMessage extends Error {}
@@ -75,11 +86,7 @@ async function handleItemMessage(routingKey, content) {
       continue;
     }
     // Règle métier : pas de nouvelle proposition sur un objet déjà confirmé ou restitué
-    const taken = await Match.exists({
-      status: { $in: ['CONFIRMÉ', 'RESTITUÉ'] },
-      $or: [{ lostItemId: lost.itemId }, { foundItemId: found.itemId }],
-    });
-    if (taken) {
+    if (await isTaken(lost.itemId, found.itemId)) {
       summary.skipped++;
       continue;
     }

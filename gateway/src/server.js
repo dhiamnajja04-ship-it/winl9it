@@ -8,6 +8,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
 
 const app = require('./app');
 const { ROUTES, UI } = require('./routes');
+const { max, windowS } = require('./middlewares/rateLimit');
 
 const PORT = Number(process.env.PORT || 3000);
 
@@ -17,7 +18,7 @@ const server = app.listen(PORT, '0.0.0.0', () => {
   console.log(`🧭 Consul : ${process.env.CONSUL_HOST || '127.0.0.1'}:${process.env.CONSUL_PORT || 8500}`);
   ROUTES.forEach((r) => console.log(`   ${r.prefix.padEnd(18)} → ${r.service}`));
   console.log(`🖥️  Interface : http://localhost:${PORT} → ${UI.service}`);
-  console.log(`🔒 JWT : lecture publique, écriture avec token · limite ${process.env.RATE_LIMIT_MAX || 500} requêtes / ${process.env.RATE_LIMIT_WINDOW_S || 60} s par IP`);
+  console.log(`🔒 JWT : lecture publique, écriture avec token · limite ${max} requêtes / ${windowS} s par IP`);
 });
 
 // Arrêt propre (Ctrl+C ou docker compose down) : on termine les requêtes en cours, 3 s au maximum

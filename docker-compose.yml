@@ -1,25 +1,30 @@
 # WinL9it — pile complète : Consul + MongoDB + RabbitMQ + Matching Service + API Gateway
+#   copy .env.example .env                    (identifiants RabbitMQ, jamais commité)
 #   docker compose up -d --build
 #   docker compose up -d --scale matching-service=2     → deux instances de matching-service
 #
-# Seule la gateway est publiée sur le PC (port 3000) : c'est le point d'entrée unique.
-# Arrêter d'abord matching-service/docker-compose.yml (ports 8500, 27020, 5672 et 15672 déjà utilisés).
+# Seule la gateway (port 3000) est ouverte au réseau : c'est le point d'entrée unique.
+# Les autres ports sont réservés au PC (127.0.0.1) : MongoDB n'a pas de mot de passe et Consul pas d'ACL,
+# ils ne doivent pas être joignables depuis le Wi-Fi.
+# Arrêter d'abord matching-service/docker-compose.yml (mêmes ports).
 name: winl9it
 
 services:
   consul:
     image: hashicorp/consul:1.21
     command: agent -dev -client=0.0.0.0
+    restart: unless-stopped
     ports:
-      - "8500:8500"
+      - "127.0.0.1:8500:8500"     # interface web de Consul, depuis le PC seulement
     networks:
       - micro-net
 
   mongo-matching:
     image: mongo:8
+    restart: unless-stopped
     # Port 27020 côté PC (MongoDB Compass) : 27017 est déjà pris par le MongoDB installé sur Windows
     ports:
-      - "27020:27017"
+      - "127.0.0.1:27020:27017"
     volumes:
       - mongo_matching_data:/data/db
     networks:
@@ -33,15 +38,17 @@ services:
   # Événements entre services (exchange « winl9it.events ») · interface web : http://localhost:15672
   rabbitmq:
     image: rabbitmq:4-management
+    restart: unless-stopped
     # Nom fixe : RabbitMQ range ses données par nom de nœud (rabbit@rabbitmq), elles survivent à une recréation
     hostname: rabbitmq
     environment:
-      # Identifiants de développement (le compte « guest » ne fonctionne que depuis le conteneur lui-même)
-      RABBITMQ_DEFAULT_USER: winl9it
-      RABBITMQ_DEFAULT_PASS: winl9it
+      # Identifiants lus dans .env (jamais commité). Ils ne servent qu'à la PREMIÈRE création du volume :
+      # pour changer le mot de passe ensuite, voir « rabbitmqctl change_password » dans le README.
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env (voir .env.example)}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env (voir .env.example)}
     ports:
-      - "5672:5672"     # AMQP (script de simulation, services lancés sur le PC)
-      - "15672:15672"   # interface web
+      - "127.0.0.1:5672:5672"     # AMQP (script de simulation, services lancés sur le PC)
+      - "127.0.0.1:15672:15672"   # interface web
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
@@ -54,6 +61,7 @@ services:
 
   matching-service:
     build: ./matching-service
+    restart: unless-stopped
     environment:
       PORT: 3004
       MONGO_URI: mongodb://mongo-matching:27017/winl9it_matching_db
@@ -61,7 +69,9 @@ services:
       CONSUL_PORT: 8500
       # Chaque instance s'annonce dans Consul avec son hostname (son propre check de santé)
       SERVICE_ADDRESS: hostname
-      RABBITMQ_URL: amqp://winl9it:winl9it@rabbitmq:5672
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env}
       MATCH_THRESHOLD: 50
     # Pas de depends_on rabbitmq : le service démarre même si RabbitMQ est éteint, et se connecte dès qu'il revient
     # Pas de « ports » : on passe par la gateway. Sans port fixe côté PC,
@@ -77,6 +87,7 @@ services:
 
   gateway:
     build: ./gateway
+    restart: unless-stopped
     # JWT_SECRET et limite de requêtes : lus dans gateway/.env (jamais commité, jamais copié dans l'image)
     env_file:
       - ./gateway/.env
@@ -86,7 +97,7 @@ services:
       CONSUL_HOST: consul
       CONSUL_PORT: 8500
     ports:
-      - "3000:3000"
+      - "3000:3000"               # point d'entrée unique, ouvert au réseau
     depends_on:
       consul:
         condition: service_started

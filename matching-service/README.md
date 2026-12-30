@@ -35,7 +35,7 @@ Le même CRUD existe pour la 2ᵉ entité : `/api/feedbacks`.
 |---|---|
 | **Cycle de vie** : `PROPOSÉ → CONFIRMÉ → RESTITUÉ`, ou `→ REJETÉ`. `REJETÉ` et `RESTITUÉ` sont finaux. Toute transition interdite → `409` (aussi via `PUT`) | `PATCH /api/matches/:id/status` |
 | Une nouvelle correspondance commence toujours à `PROPOSÉ` | `POST /api/matches` |
-| **Exclusivité** : confirmer une correspondance rejette automatiquement les autres propositions sur le même objet perdu ou retrouvé ; un objet déjà confirmé ailleurs ne peut pas être reconfirmé (`409`) | `PATCH /api/matches/:id/status` |
+| **Exclusivité** : confirmer une correspondance rejette automatiquement les autres propositions sur le même objet perdu ou retrouvé ; un objet déjà confirmé ou restitué ne peut ni être reconfirmé ailleurs, ni recevoir de nouvelle proposition (création, matching automatique, `PUT`, RabbitMQ) → `409` ; les objets d'une correspondance qui n'est plus `PROPOSÉ` ne peuvent plus être changés (`409`) | `PATCH /api/matches/:id/status` · `POST /api/matches` · `POST /auto` · `PUT /:id` |
 | **Suggestions** : meilleures correspondances d'un objet perdu, triées par score, avec niveau de confiance `FORT` (≥ 80) / `MOYEN` (≥ 50) / `FAIBLE` | `GET /api/matches/suggestions/:lostItemId?limit=5` |
 | **Tableau de bord** : total, score moyen, répartition par statut et par catégorie, taux de restitution | `GET /api/matches/stats` |
 | **Matching automatique** : le serveur calcule les 4 critères à partir des 2 objets (catégorie identique, mots communs des descriptions, distance GPS en km, écart en jours) puis crée la correspondance. `?preview=true` = calcul sans enregistrer | `POST /api/matches/auto` |
@@ -60,7 +60,7 @@ Exemple (`postman/` → « Match — Nouvelles API ») : iPhone perdu / trouvé 
 |---|---|
 | **Un seul avis** par utilisateur et par correspondance (`409` sinon) | `POST /api/feedbacks` |
 | Pas d'avis sur une correspondance `REJETÉ` (`409`) | `POST /api/feedbacks` |
-| **Rejet automatique** : dès 3 avis, si moins de 50 % sont positifs, la correspondance `PROPOSÉ` passe à `REJETÉ` (réponse : `matchStatus`, `stats`) | `POST /api/feedbacks` |
+| **Rejet automatique** : dès 3 avis, si moins de 50 % sont positifs, la correspondance `PROPOSÉ` passe à `REJETÉ` (réponse : `matchStatus`, `stats`). Règle réévaluée aussi quand un avis est modifié ou supprimé | `POST` · `PUT` · `DELETE /api/feedbacks` |
 | **Fiabilité d'une correspondance** : nb d'avis, précision, note moyenne, verdict `FIABLE` / `MITIGÉ` / `DOUTEUX` / `INSUFFISANT` | `GET /api/feedbacks/stats/:matchId` |
 | **Précision globale du matching**, et par catégorie | `GET /api/feedbacks/stats` |
 
@@ -117,9 +117,13 @@ MONGO_URI=mongodb://localhost:27017/winl9it_matching_db
 CONSUL_HOST=127.0.0.1
 CONSUL_PORT=8500
 SERVICE_ADDRESS=127.0.0.1
-RABBITMQ_URL=amqp://winl9it:winl9it@localhost:5672
+RABBITMQ_USER=winl9it
+RABBITMQ_PASS=<mot de passe généré, jamais commité>
 MATCH_THRESHOLD=50
 ```
+
+Le service construit l'adresse `amqp://RABBITMQ_USER:RABBITMQ_PASS@localhost:5672` (ou utilise `RABBITMQ_URL`
+si elle est donnée). Le `docker-compose.yml` de ce dossier lit aussi `RABBITMQ_USER` / `RABBITMQ_PASS` dans ce fichier.
 
 | URL | Rôle |
 |---|---|
@@ -154,6 +158,8 @@ npm run dev               # terminal 2
 ## Docker
 
 Arrêter d'abord `npm run dev` et `consul agent -dev` (ports 3004 et 8500 déjà utilisés).
+Le fichier `.env` doit contenir `RABBITMQ_USER` et `RABBITMQ_PASS` (voir `.env.example`), sinon `docker compose` refuse de démarrer.
+Tous les ports (3004, 27020, 8500, 5672, 15672) sont réservés au PC (`127.0.0.1`) : rien n'est joignable depuis le Wi-Fi.
 
 ```bash
 docker compose up -d --build              # Consul + MongoDB + RabbitMQ + matching-service
@@ -225,7 +231,7 @@ consommateur crée la sienne :
 
 ```js
 const amqp = require('amqplib');
-const connection = await amqp.connect(process.env.RABBITMQ_URL); // Docker : amqp://winl9it:winl9it@rabbitmq:5672
+const connection = await amqp.connect(process.env.RABBITMQ_URL); // Docker : amqp://<utilisateur>:<mot de passe>@rabbitmq:5672
 const channel = await connection.createConfirmChannel();
 await channel.assertExchange('winl9it.events', 'topic', { durable: true });
 channel.publish('winl9it.events', 'lost-item.created', Buffer.from(JSON.stringify(item)),
@@ -247,8 +253,13 @@ await channel.waitForConfirms(); // RabbitMQ a bien reçu le message
 | **RabbitMQ éteint** | le service continue (API, `/health` à 200) et se reconnecte seul toutes les 5 s ; `/health` affiche `"rabbitmq": "DOWN"` pour information |
 | **Plusieurs instances** | la file est partagée : chaque message est traité par une seule instance (`prefetch 1`) |
 
-Interface web de RabbitMQ : http://localhost:15672 (`winl9it` / `winl9it`, identifiants de développement) :
+Interface web de RabbitMQ : http://localhost:15672 (identifiants `RABBITMQ_USER` / `RABBITMQ_PASS` du `.env`) :
 files, messages en attente, file d'erreurs (onglet *Queues* → *Get messages*).
+
+**Changer le mot de passe RabbitMQ** : `RABBITMQ_DEFAULT_PASS` ne sert qu'à la première création du volume.
+Ensuite, sans rien supprimer (files et messages conservés) : mettre le nouveau mot de passe dans les `.env`, puis
+`docker compose exec rabbitmq rabbitmqctl change_password winl9it` (le mot de passe est demandé), puis
+`docker compose up -d` pour que matching-service reparte avec le nouveau.
 
 ### Simuler Lost Item et Found Item (en attendant Feres et Aymen)
 
@@ -320,6 +331,17 @@ La collection Postman contient 9 dossiers (Health, CRUD Match, CRUD MatchFeedbac
 Match — Métier, MatchFeedback — Métier, Match — Nouvelles API, Post (Entité 3), Post — Métier,
 Post — Commentaires) : **107 requêtes, 172 assertions**.
 
+Une deuxième collection, `postman/WinL9it-Matching-Service-Revue.postman_collection.json`, teste les corrections
+de la revue de code (**41 requêtes, 58 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
+mal formé (400) et corps trop gros (413), rejet automatique après modification ou suppression d'un avis, objets
+d'une correspondance confirmée non modifiables, aucune proposition sur un objet déjà confirmé. Même environnement,
+sur 3004 ou via la gateway :
+
+```bash
+npx newman run postman/WinL9it-Matching-Service-Revue.postman_collection.json -e postman/WinL9it-Local.postman_environment.json
+npx newman run postman/WinL9it-Matching-Service-Revue.postman_collection.json -e postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000 -g ../gateway/postman/tokens.postman_globals.json
+```
+
 Exemple de corps pour l'ajout :
 ```json
 {
@@ -332,8 +354,10 @@ Exemple de corps pour l'ajout :
 ```
 → score = 100×0,3 + 85×0,3 + 90×0,2 + 75×0,2 = **88,5**
 
-Codes d'erreur : `400` données ou id invalides · `404` introuvable · `409` doublon ou règle métier non respectée
-· `503` base MongoDB injoignable (réponse en 5 s au maximum).
+Codes d'erreur : `400` données, id, paramètre d'URL ou JSON invalides · `404` introuvable · `409` doublon ou règle
+métier non respectée · `413` corps trop gros (100 Ko max) · `503` base MongoDB injoignable (réponse en 5 s au maximum).
+Derrière la gateway, en plus : `401` token absent, invalide ou expiré · `403` droit insuffisant (rôle, ou pas
+l'auteur de l'avis / de la publication) · `429` trop de requêtes.
 
 ## Structure
 

@@ -96,9 +96,10 @@ Le service doit s'inscrire dans Consul **sous ce nom**, avec un check `/health`.
 
 ## Lancer
 
-**Avec Docker** (à la racine du dépôt) : Consul + MongoDB + matching-service + gateway.
+**Avec Docker** (à la racine du dépôt) : Consul + MongoDB + RabbitMQ + matching-service + gateway.
 
 ```bash
+copy .env.example .env                      # identifiants RabbitMQ (RABBITMQ_PASS à remplir)
 copy gateway\.env.example gateway\.env      # puis remplir JWT_SECRET (commande dans le fichier)
 docker compose up -d --build
 docker compose up -d --scale matching-service=2   # deux instances de matching-service
@@ -107,8 +108,11 @@ docker compose exec matching-service npm run seed # données de démonstration (
 docker compose down                               # arrêt, données conservées
 ```
 
-Seule la gateway est publiée sur le PC (port 3000) : comme matching-service n'a pas de port fixe,
+Seule la gateway (port 3000) est ouverte au réseau : comme matching-service n'a pas de port fixe,
 on peut en lancer plusieurs, et on ne peut pas contourner la sécurité en appelant le service directement.
+Consul (8500), MongoDB (27020) et RabbitMQ (5672, 15672) sont réservés au PC (`127.0.0.1`).
+Le token ne quitte pas la gateway : l'en-tête `Authorization` est retiré avant le proxy, le service reçoit
+seulement l'identité vérifiée (`X-User-Id`, `X-User-Role`).
 
 **En local** (Consul et les services lancés sur le PC, adresses `127.0.0.1`) : `npm install`, `.env` comme ci-dessus, `npm run dev`.
 
@@ -130,11 +134,16 @@ npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postm
 # Toute la collection du Matching Service à travers la gateway (un token par utilisateur des tests)
 cd ../matching-service
 npx newman run postman/WinL9it-Matching-Service.postman_collection.json -e postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000 -g ../gateway/postman/tokens.postman_globals.json
+
+# Corrections de la revue de code (n° 2, 3, 4, 7, 11) à travers la gateway
+npx newman run postman/WinL9it-Matching-Service-Revue.postman_collection.json -e postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000 -g ../gateway/postman/tokens.postman_globals.json
 ```
 
 **Limite connue** : après un `docker kill`, Consul met jusqu'à 10 s (intervalle du check) à voir
 que l'instance est morte ; pendant ce temps, les requêtes qui lui sont envoyées reçoivent un 502.
-Un arrêt propre (`docker compose stop`) donne tout de suite un 503, car l'instance se désinscrit.
+Docker relance ensuite l'instance tout seul (`restart: unless-stopped`).
+Un arrêt propre (`docker compose stop`) donne tout de suite un 503, car l'instance se désinscrit (et reste arrêtée).
+Autres limites : [README racine → Limites connues](../README.md#limites-connues).
 
 ## Variables (`.env`)
 

@@ -10,6 +10,9 @@
   },
   "author": "Dhia Eddine Mnajja",
   "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "consul": "^2.0.1",
     "dotenv": "^16.6.1",

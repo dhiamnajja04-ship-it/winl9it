@@ -1,21 +1,27 @@
 # Matching Service seul : Consul + MongoDB + RabbitMQ + matching-service
+#   identifiants RabbitMQ dans matching-service/.env (RABBITMQ_USER / RABBITMQ_PASS, voir .env.example)
 #   docker compose up -d --build
+#
+# Tous les ports sont réservés au PC (127.0.0.1) : sans la gateway, le service n'a pas de contrôle
+# d'accès, MongoDB pas de mot de passe et Consul pas d'ACL. Rien n'est joignable depuis le Wi-Fi.
 name: winl9it-matching
 
 services:
   consul:
     image: hashicorp/consul:1.21
     command: agent -dev -client=0.0.0.0
+    restart: unless-stopped
     ports:
-      - "8500:8500"
+      - "127.0.0.1:8500:8500"
     networks:
       - micro-net
 
   mongo-matching:
     image: mongo:8
+    restart: unless-stopped
     # Port 27020 côté PC : 27017 est déjà pris par le MongoDB installé sur Windows
     ports:
-      - "27020:27017"
+      - "127.0.0.1:27020:27017"
     volumes:
       - mongo_matching_data:/data/db
     networks:
@@ -29,15 +35,16 @@ services:
   # Événements « objet perdu / retrouvé publié » · interface web : http://localhost:15672
   rabbitmq:
     image: rabbitmq:4-management
+    restart: unless-stopped
     # Nom fixe : RabbitMQ range ses données par nom de nœud, elles survivent à une recréation du conteneur
     hostname: rabbitmq
     environment:
-      # Identifiants de développement (le compte « guest » ne fonctionne que depuis le conteneur lui-même)
-      RABBITMQ_DEFAULT_USER: winl9it
-      RABBITMQ_DEFAULT_PASS: winl9it
+      # Identifiants lus dans .env (jamais commité) ; utilisés seulement à la première création du volume
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env (voir .env.example)}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env (voir .env.example)}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
@@ -50,6 +57,7 @@ services:
 
   matching-service:
     build: .
+    restart: unless-stopped
     environment:
       PORT: 3004
       MONGO_URI: mongodb://mongo-matching:27017/winl9it_matching_db
@@ -57,11 +65,13 @@ services:
       CONSUL_PORT: 8500
       # Chaque instance s'annonce avec son hostname (voir src/config/consul.js)
       SERVICE_ADDRESS: hostname
-      RABBITMQ_URL: amqp://winl9it:winl9it@rabbitmq:5672
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env}
       MATCH_THRESHOLD: 50
     # Pas de depends_on rabbitmq : le service démarre même si RabbitMQ est éteint
     ports:
-      - "3004:3004"
+      - "127.0.0.1:3004:3004"     # sans gateway, pas de contrôle d'accès : depuis le PC seulement
     # Temps laissé à l'arrêt propre (désinscription Consul 2 s max, sécurité à 5 s dans server.js)
     # avant que Docker ne tue le processus
     stop_grace_period: 10s

@@ -1,6 +1,7 @@
 const amqp = require('amqplib');
 const mongoose = require('mongoose');
 const { InvalidMessage } = require('../messaging/itemEvents');
+const { rabbitmqUrl } = require('./rabbitmqUrl');
 
 /**
  * RabbitMQ — réception des événements des autres services.
@@ -14,7 +15,7 @@ const { InvalidMessage } = require('../messaging/itemEvents');
  * - MongoDB injoignable → message remis dans la file 5 s plus tard (il n'est pas perdu) ;
  * - RabbitMQ éteint : le service continue et réessaie toutes les 5 s.
  */
-const URL = process.env.RABBITMQ_URL || 'amqp://winl9it:winl9it@localhost:5672';
+const URL = rabbitmqUrl(); // identifiants lus dans .env (RABBITMQ_USER / RABBITMQ_PASS)
 const EXCHANGE = 'winl9it.events';
 const QUEUE = 'matching-service.items';
 const ERROR_QUEUE = 'matching-service.items.errors';
@@ -78,9 +79,10 @@ function toErrorQueue(ch, msg, reason) {
   });
 }
 
-// MongoDB coupé : erreur passagère, le message sera retraité plus tard
-const isTransient = (err) =>
-  mongoose.connection.readyState !== 1 || ['MongoServerSelectionError', 'MongoNetworkError', 'MongoNotConnectedError'].includes(err.name);
+// MongoDB coupé : erreur passagère, le message sera retraité plus tard.
+// Un message invalide ne l'est jamais : il va dans la file d'erreurs, même si MongoDB est coupé
+const isTransient = (err) => !(err instanceof InvalidMessage) &&
+  (mongoose.connection.readyState !== 1 || ['MongoServerSelectionError', 'MongoNetworkError', 'MongoNotConnectedError'].includes(err.name));
 
 // ack / nack sur un canal fermé (RabbitMQ coupé pendant le traitement) : RabbitMQ redonnera le message
 const safe = (fn) => { try { fn(); } catch (e) { /* canal fermé */ } };

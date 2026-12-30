@@ -5,6 +5,7 @@ const { archivePostsOfMatches } = require('../utils/postSync');
 const { computeScore, scoreLevel } = require('../utils/scoring');
 const { TRANSITIONS, STATUSES, canTransition } = require('../utils/workflow');
 const { computeCriteria, validateItem } = require('../utils/similarity');
+const { isTaken, TAKEN_MESSAGE } = require('../utils/exclusivity');
 
 // Champs modifiables par le client (score et dates sont calculés par le serveur)
 const ALLOWED = ['lostItemId', 'foundItemId', 'category', 'criteria', 'status', 'notes'];
@@ -21,14 +22,9 @@ async function checkStatusChange(match, newStatus) {
     return `Transition interdite : ${match.status} → ${newStatus}` +
       (allowed.length ? ` (autorisé : ${allowed.join(', ')})` : ` (${match.status} est un état final)`);
   }
-  if (newStatus === 'CONFIRMÉ') {
-    // Un objet ne peut appartenir qu'à une seule correspondance confirmée
-    const conflict = await Match.exists({
-      _id: { $ne: match._id },
-      status: { $in: ['CONFIRMÉ', 'RESTITUÉ'] },
-      $or: [{ lostItemId: match.lostItemId }, { foundItemId: match.foundItemId }],
-    });
-    if (conflict) return 'Cet objet fait déjà partie d\'une autre correspondance confirmée';
+  // Un objet ne peut appartenir qu'à une seule correspondance confirmée
+  if (newStatus === 'CONFIRMÉ' && await isTaken(match.lostItemId, match.foundItemId, match._id)) {
+    return 'Cet objet fait déjà partie d\'une autre correspondance confirmée';
   }
   return null;
 }
@@ -73,6 +69,12 @@ exports.createMatch = async (req, res, next) => {
     const data = pick(req.body);
     data.status = 'PROPOSÉ'; // toute nouvelle correspondance commence à l'état PROPOSÉ
     data.score = computeScore(data.criteria);
+    // Exclusivité : pas de nouvelle proposition sur un objet déjà confirmé ailleurs
+    // (ids non textuels : laissés à la validation du modèle, qui répond 400)
+    if (typeof data.lostItemId === 'string' && typeof data.foundItemId === 'string' &&
+        await isTaken(data.lostItemId, data.foundItemId)) {
+      return res.status(409).json({ success: false, message: TAKEN_MESSAGE });
+    }
     const match = await Match.create(data);
     res.status(201).json({ success: true, message: 'Correspondance ajoutée', data: match });
   } catch (err) {
@@ -143,6 +145,19 @@ exports.updateMatch = async (req, res, next) => {
     }
 
     const data = pick(req.body);
+    // Changer d'objet perdu / retrouvé : seulement pour une proposition, et pas vers un objet déjà confirmé
+    const idsChanged = ['lostItemId', 'foundItemId'].some((k) => k in data && data[k] !== match[k]);
+    if (idsChanged) {
+      if (match.status !== 'PROPOSÉ') {
+        return res.status(409).json({
+          success: false,
+          message: `Les objets d'une correspondance ${match.status} ne peuvent plus être changés`,
+        });
+      }
+      const lost = data.lostItemId ?? match.lostItemId;
+      const found = data.foundItemId ?? match.foundItemId;
+      if (await isTaken(lost, found, match._id)) return res.status(409).json({ success: false, message: TAKEN_MESSAGE });
+    }
     const statusChanged = data.status && data.status !== match.status;
     if (statusChanged) {
       const error = await checkStatusChange(match, data.status);
@@ -271,6 +286,7 @@ exports.autoMatch = async (req, res, next) => {
     if (req.query.preview === 'true') {
       return res.json({ success: true, message: 'Aperçu du score (non enregistré)', data: result });
     }
+    if (await isTaken(lost.id, found.id)) return res.status(409).json({ success: false, message: TAKEN_MESSAGE });
     const match = await Match.create({
       lostItemId: lost.id,
       foundItemId: found.id,
