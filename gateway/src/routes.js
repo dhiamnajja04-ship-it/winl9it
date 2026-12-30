@@ -34,12 +34,16 @@ const ROUTES = [
 ];
 
 /**
- * Interface web du Matching Service, servie via la gateway (http://localhost:3000) :
- * uniquement ces fichiers statiques, en GET. Elle appelle ensuite les routes /api/... ci-dessus.
+ * Documentation Swagger de chaque service, à travers la gateway (GET public) :
+ * /docs/<nom>/ → /api-docs/ du service. L'interface (dossier public/) est servie par la gateway elle-même.
  */
-const UI = {
-  service: 'matching-service',
-  paths: ['/', '/index.html', '/logo.svg', '/logo-full.svg', '/services.json', '/api-docs', '/api-docs/*'],
-};
+const DOCS = [
+  { name: 'users', service: 'user-service' },
+  { name: 'lost-items', service: 'lost-item-service' },
+  { name: 'found-items', service: 'found-item-service' },
+  { name: 'matches', service: 'matching-service' },
+  { name: 'verifications', service: 'verification-service' },
+  { name: 'notifications', service: 'notification-service' },
+];
 
-module.exports = { ROUTES, UI };
+module.exports = { ROUTES, DOCS };

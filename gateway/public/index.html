@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WinL9it — Objets perdus et retrouvés</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- Interface unique de WinL9it : tous les appels passent par la gateway (/api/...), même adresse que cette page -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/"><img src="/logo.svg" alt="" /><span class="brand-name">WinL<span>9</span>it</span></a>
+      <nav class="nav" id="nav"></nav>
+      <div class="top-actions" id="top-actions"></div>
+    </div>
+  </header>
+  <main id="app"><p class="loading">Chargement…</p></main>
+  <footer>WinL9it — projet ESPRIT · interface servie par l'API Gateway · <a href="#/api">Documentation des API</a></footer>
+  <div id="toasts" aria-live="polite"></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

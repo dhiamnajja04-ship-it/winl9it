@@ -86,11 +86,14 @@ instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (pu
 (token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/verifications` et `/api/notifications` (token même pour lire) → `verification-service`, `notification-service` ; `/api/matches`, `/api/feedbacks`,
 `/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
 
+**Interface unique** : http://localhost:3000 — connexion, annonces et photos, correspondances, demandes et modération,
+notifications, administration selon le rôle ; documentation de chaque API sur `/docs/<service>/` (détails : [gateway/README.md](gateway/README.md#interface-unique-httplocalhost3000)).
+
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
 publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) : modifier, changer
 le statut ou supprimer une correspondance est réservé à `MODERATOR` / `ADMIN` ; un avis ou une publication, à son
 auteur, `MODERATOR` ou `ADMIN` · la gateway transmet l'utilisateur du token aux services dans `X-User-Id` et
-`X-User-Role` · interface web sur http://localhost:3000 (bouton pour coller un token).
+`X-User-Role` · interface unique sur http://localhost:3000 (connexion par email et mot de passe).
 
 ```bash
 copy .env.example .env                            # identifiants RabbitMQ : remplir RABBITMQ_PASS (sinon refus de démarrer)

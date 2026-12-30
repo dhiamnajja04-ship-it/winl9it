@@ -1,6 +1,7 @@
+const path = require('path');
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
-const { ROUTES, UI } = require('./routes');
+const { ROUTES, DOCS } = require('./routes');
 const { healthyInstances, pickInstance } = require('./config/consul');
 const logger = require('./middlewares/logger');
 const { rateLimiter } = require('./middlewares/rateLimit');
@@ -35,6 +36,9 @@ app.get('/health', async (req, res) => {
     res.status(503).json({ service: 'api-gateway', status: 'DOWN', consul: 'DOWN', message: err.message, timestamp });
   }
 });
+
+// Interface unique de WinL9it (HTML, CSS, JS sans framework) : fichiers statiques du dossier public/
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Un seul proxy : sa cible n'est pas fixe, elle est choisie à chaque requête (req.target, plus bas)
 const proxy = createProxyMiddleware({
@@ -90,8 +94,20 @@ for (const { prefix, service } of ROUTES) {
   app.use(prefix, discover(service), proxy);
 }
 
-// Interface web : quelques fichiers statiques, en lecture seule (GET public, sans token)
-app.get(UI.paths, discover(UI.service), proxy);
+// Documentation Swagger de chaque service (GET public) : /docs/<nom>/… → /api-docs/… du service
+const docsProxy = createProxyMiddleware({
+  router: (req) => req.target,
+  changeOrigin: true,
+  logLevel: 'silent',
+  pathRewrite: (url) => url.replace(/^\/docs\/[^/]+/, '/api-docs'),
+  onError: (err, req, res) => res.status(502).json({ success: false, message: `Le service ne répond pas (${err.code || err.message})` }),
+});
+for (const { name, service } of DOCS) {
+  // Sans « / » final, les fichiers de la page (./swagger-ui.css…) seraient cherchés au mauvais endroit
+  app.get(`/docs/${name}`, (req, res, next) => (req.path.endsWith('/') ? next() : res.redirect(`/docs/${name}/`)));
+  app.get([`/docs/${name}/`, `/docs/${name}/*`], discover(service), docsProxy);
+}
+app.get(['/api-docs', '/api-docs/*'], (req, res) => res.redirect('/docs/matches/')); // ancienne adresse (Matching Service)
 
 app.use((req, res) => res.status(404).json({ success: false, message: `Route introuvable : ${req.originalUrl}` }));
 

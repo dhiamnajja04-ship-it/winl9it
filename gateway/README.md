@@ -86,14 +86,29 @@ npm run token -- --expired   # les mêmes, déjà expirés
 npm run token -- --postman   # postman/tokens.postman_globals.json pour newman (jamais commité)
 ```
 
-## Interface web via la gateway
+## Interface unique (http://localhost:3000)
 
-http://localhost:3000 affiche l'interface du Matching Service : la gateway transmet ses fichiers statiques
-(`/`, `/index.html`, logos, `/services.json`, `/api-docs`) en GET public, puis l'interface appelle les routes `/api/...`.
-Bouton **« Non connecté »** en haut à droite → coller un token (`npm run token`). Le token est gardé dans
-`sessionStorage` (cet onglet seulement) ; le nom et le rôle affichés sont lus dans le token pour information,
-c'est la gateway qui décide. `401` → « Connexion requise » ou « Token refusé (Token expiré) » ; `403` → « Droit insuffisant ».
-L'interface fonctionne toujours seule sur http://localhost:3004 (le token y est simplement ignoré).
+La gateway sert elle-même l'interface de WinL9it ([public/](public/)) : HTML, CSS et JavaScript **sans framework**
+(modules ES), au style WinL9it (logo, couleurs, mode sombre). Elle n'appelle que la gateway (`/api/...`).
+
+| Page | Pour qui | Ce qu'on y fait |
+|---|---|---|
+| Accueil, Objets perdus, Objets retrouvés | tout le monde | dernières annonces, recherche, filtres, pagination, détail + photos |
+| Connexion / Inscription | visiteur | plus besoin de coller un token : celui du User Service est gardé dans `sessionStorage` (cet onglet) |
+| Publier, Mes annonces | connecté | annonce perdue ou retrouvée (détail secret), lieu GPS, photos ; archiver, fermer, supprimer |
+| Correspondances | connecté | celles de ses annonces (score, 4 critères, historique, avis 👍 / 👎) ; **demander la restitution** |
+| Mes demandes / Modération | connecté / MOD, ADMIN | suivre ses demandes ; le modérateur voit la preuve **à côté du détail secret**, approuve, refuse, « objet remis » |
+| Notifications 🔔 | connecté | badge des non lues, lu / non lu, tout lire |
+| Administration | ADMIN | utilisateurs (rôle, compte actif, suppression) et rôles |
+| Documentation des API | tout le monde | Swagger de chaque service, à travers la gateway |
+
+Le rôle lu dans le token ne sert qu'à afficher le bon menu : **ce sont la gateway et les services qui décident**.
+Sécurité de l'affichage : toutes les valeurs insérées dans la page sont échappées (fonction `html` de
+[public/js/ui.js](public/js/ui.js)) — un titre contenant du HTML s'affiche comme du texte.
+
+**Documentation** : `/docs/<nom>/` → `/api-docs/` du service (`users`, `lost-items`, `found-items`, `matches`,
+`verifications`, `notifications`) ; `/api-docs` redirige vers celle du Matching Service. L'ancienne interface du
+Matching Service reste disponible sur son propre port (http://localhost:3004, compose du service seul).
 
 ## Ajouter un service
 
@@ -171,12 +186,13 @@ Autres limites : [README racine → Limites connues](../README.md#limites-connue
 ```
 gateway/
 ├── Dockerfile · .dockerignore · .env.example
+├── public/                     # Interface unique (index.html, css/, js/api.js · ui.js · main.js · pages/)
 ├── scripts/token.js            # Tokens de test (un par rôle)
 ├── postman/                    # Tests de sécurité (200, 400, 401, 403, 404, 429, 503, identité)
 └── src/
     ├── server.js               # Démarrage (refus sans JWT_SECRET) + arrêt propre
     ├── app.js                  # Ordre des contrôles, proxy, 404 / 502 / 503
-    ├── routes.js               # Table des routes (préfixe → service Consul) + fichiers de l'interface
+    ├── routes.js               # Table des routes (préfixe → service Consul, accès) + documentation /docs/<nom>/
     ├── config/consul.js        # Instances saines + round-robin
     └── middlewares/
         ├── logger.js           # Une ligne par requête

@@ -32,6 +32,8 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
   détail secret). matching-service : `gatewayIdentity` ne remplace plus `?userId=` en `GET` (filtre, pas identité).
 - Événements `lost-item.deleted` / `found-item.deleted` ajoutés : matching supprime la copie et rejette les `PROPOSÉ`.
 - Base matching polluée par les `SIM-*` des tests : à nettoyer en phase 7 APRÈS sauvegarde (mongodump).
+- Interface : chaque navigation a son propre conteneur ; `#app[data-nav]` + `aria-busy` indiquent la fin du chargement
+  (le test attend dessus) ; une erreur non attrapée s'affiche dans un message.
 - Photos de test : `tests/files/` (photo.jpg, photo.png, faux.jpg, trop-gros.jpg).
 - matching : `config/rabbitmq.js` ne charge plus rien de `messaging/` (dépendance circulaire cassée) ; les clés sont données
   par `server.js` (`rabbitmq.start(handler, { keys, whenConnected })`). Ne jamais lancer `require('./src/server.js')` pour un test : ça démarre le service.
@@ -46,8 +48,8 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 3 | found-item-service (3003) — 143 assertions ; détail secret | ✅ |
 | 4 | verification-service (3005) — 115 assertions ; HTTP via Consul ; concurrence | ✅ |
 | 5 | notification-service (3006) — 75 assertions ; matching publie match.created (boîte d'envoi) | ✅ |
-| 6 | Interface unique via la gateway | ⏳ prochaine étape |
-| 7 | Compose final, parcours complet, anciens tests, docs, clone propre, pull request | ⏳ |
+| 6 | Interface unique (gateway/public) — test Edge 24/24 | ✅ |
+| 7 | Compose final, parcours complet, anciens tests, docs, clone propre, pull request | ⏳ prochaine étape |
 
 Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
@@ -62,13 +64,10 @@ Dossier `.outils/` (ignoré par `.git/info/exclude`, jamais commité) :
 `lib.js` (appels gateway, publication RabbitMQ, files), `events-lost.js`, `events-found.js`, `events-deleted.js lost|found`,
 `events-notification.js` (doublons, invalides, match.created gardé si RabbitMQ coupé), `build-notification.js`, `build-notification-swagger.js`,
 `events-verification.js` (concurrence, 503, RabbitMQ coupé, idempotence), `build-verification.js`, `build-verification-swagger.js`,
+`ui-integration.js` (parcours complet dans Edge : 24 vérifications ; playwright-core dans le scratchpad `ui-test/`),
 `cleanup.js` (supprime les comptes `@test.tn` restés), `make-images.js`, `ui-test.js`, `swagger-test.js` (Edge, playwright-core).
 
 ## Reprendre ici : ce qui reste
-
-**Phase 6 — interface** : servie par la gateway (dossier `gateway/public`), sans framework, style WinL9it (logo et
-couleurs de `matching-service/public`) : connexion / inscription (token en sessionStorage), annonces + photos,
-correspondances, demandes, notifications, administration selon le rôle. Tester dans Edge (playwright-core).
 
 **Phase 7 — final** : compose complet (seul 3000 ouvert) ; test automatique du parcours complet (inscription →
 restitution) ; relancer tous les tests ci-dessus ; sauvegarde (mongodump) puis nettoyage des `SIM-*` ; données de démo ;
