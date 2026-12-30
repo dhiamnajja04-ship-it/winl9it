@@ -2,19 +2,29 @@
  * Table des routes de la gateway : préfixe d'URL → nom du service dans Consul.
  * Aucune adresse ici : la gateway demande à Consul où se trouvent les instances saines.
  *
+ * access (contrôlé par middlewares/auth.js) :
+ *   'public'  → aucun token (inscription, connexion) ;
+ *   'read'    → lecture (GET) publique, écriture avec token ;
+ *   'private' → token obligatoire, même pour lire.
+ *
  * Ajouter un service = ajouter une ligne (le service doit s'inscrire dans Consul sous ce nom).
  */
 const ROUTES = [
-  // Matching Service — Dhia
-  { prefix: '/api/matches', service: 'matching-service' },
-  { prefix: '/api/feedbacks', service: 'matching-service' },
-  { prefix: '/api/posts', service: 'matching-service' },
+  // User Service — Adem : s'inscrire et se connecter sans token ; utilisateurs et rôles : token même pour lire
+  { prefix: '/api/auth', service: 'user-service', access: 'public' },
+  { prefix: '/api/users', service: 'user-service', access: 'private' },
+  { prefix: '/api/roles', service: 'user-service', access: 'private' },
 
-  // À décommenter quand chaque service sera prêt (préfixes et noms à confirmer avec chaque membre)
-  // { prefix: '/api/users', service: 'user-service' },                 // Adem — port 3001
-  // { prefix: '/api/lost-items', service: 'lost-item-service' },       // Feres — port 3002
-  // { prefix: '/api/found-items', service: 'found-item-service' },     // Aymen — port 3003
-  // { prefix: '/api/verifications', service: 'verification-service' }, // Yassine — port 3005
+  // Matching Service — Dhia
+  { prefix: '/api/matches', service: 'matching-service', access: 'read' },
+  { prefix: '/api/feedbacks', service: 'matching-service', access: 'read' },
+  { prefix: '/api/posts', service: 'matching-service', access: 'read' },
+
+  // À décommenter quand chaque service sera prêt
+  // { prefix: '/api/lost-items', service: 'lost-item-service', access: 'read' },          // Feres — port 3002
+  // { prefix: '/api/found-items', service: 'found-item-service', access: 'read' },        // Aymen — port 3003
+  // { prefix: '/api/verifications', service: 'verification-service', access: 'private' }, // Yassine — port 3005
+  // { prefix: '/api/notifications', service: 'notification-service', access: 'private' }, // port 3006
 ];
 
 /**

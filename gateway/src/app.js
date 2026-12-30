@@ -71,8 +71,10 @@ function discover(service) {
 }
 
 // Sécurité, sur les routes connues seulement (une route inconnue reste un 404) :
-// lecture publique, écriture avec un token valide
-app.use(ROUTES.map((r) => r.prefix), authenticate);
+// selon l'accès de chaque route (public, lecture publique, ou token obligatoire)
+for (const { prefix, access } of ROUTES) {
+  app.use(prefix, authenticate(access));
+}
 
 // Correspondances : modifier (PUT, qui peut aussi changer le statut), changer le statut ou supprimer
 // → réservé aux modérateurs et administrateurs

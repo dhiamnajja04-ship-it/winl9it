@@ -16,8 +16,9 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 
 1. **Journal** : une ligne par requête (date, IP, méthode, URL, code, durée, instance).
 2. **Limite de requêtes** par IP → `429`.
-3. **Route connue ?** ([`src/routes.js`](src/routes.js)) : `/api/matches` → `matching-service`, sinon `404`.
-4. **JWT** : lecture publique, écriture avec un token valide → `401` ; rôle → `403`.
+3. **Route connue ?** ([`src/routes.js`](src/routes.js)) : `/api/auth` → `user-service`, `/api/matches` → `matching-service`…, sinon `404`.
+4. **JWT**, selon l'accès de la route : `public` (sans token), `read` (lecture publique, écriture avec token) ou
+   `private` (token même pour lire) → `401` ; rôle → `403`.
 5. **Consul** : instances **saines** du service, une à tour de rôle (round-robin) → `503` s'il n'y en a aucune.
 6. **Proxy** : la requête est transmise telle quelle (méthode, en-têtes, corps) → `502` si l'instance ne répond pas.
 
@@ -27,6 +28,7 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 | Chemin contenant `//` | **400** |
 | Route inconnue | **404** |
 | Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
+| Lecture d'une route `private` (`/api/users`, `/api/roles`) sans token valide | **401** |
 | `PUT`, `PATCH …/status` ou `DELETE` sur `/api/matches/:id` par un `USER` | **403** (gateway) |
 | Modifier, publier, archiver ou supprimer l'avis / la publication d'un autre `USER` | **403** (matching-service) |
 | Aucune instance saine, ou Consul injoignable | **503** |
@@ -39,14 +41,22 @@ S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / 
 
 **JWT (HS256)** — contenu `{ sub, role, exp }`, rôles `USER`, `MODERATOR`, `ADMIN`.
 
-- `GET` : public. `POST`, `PUT`, `PATCH`, `DELETE` : en-tête `Authorization: Bearer <token>` obligatoire.
+- Accès par route ([`src/routes.js`](src/routes.js)) :
+
+  | Accès | Routes | Règle |
+  |---|---|---|
+  | `public` | `/api/auth` (inscription, connexion) | aucun token |
+  | `read` | `/api/matches`, `/api/feedbacks`, `/api/posts` | `GET` public ; `POST`, `PUT`, `PATCH`, `DELETE` : `Authorization: Bearer <token>` |
+  | `private` | `/api/users`, `/api/roles` | token obligatoire, même pour lire |
+
 - Correspondances : modifier (`PUT /api/matches/:id`, qui peut aussi changer le statut), changer le statut
   (`PATCH /api/matches/:id/status`) ou supprimer (`DELETE /api/matches/:id`) : réservé à `MODERATOR` et `ADMIN`.
 - Avis et publications : modifier, publier, archiver ou supprimer est réservé à l'**auteur**, à `MODERATOR` et à
   `ADMIN`. La gateway ne connaît pas l'auteur : c'est matching-service qui vérifie, avec `X-User-Id` et `X-User-Role`.
 - Seul l'algorithme `HS256` est accepté (un token « `alg: none` » est refusé) ; un token sans `exp` est refusé.
 - `JWT_SECRET` est lu dans `.env` (jamais commité, jamais copié dans l'image Docker). **Sans secret, ou avec
-  moins de 32 caractères, la gateway refuse de démarrer.** Le User Service devra signer avec le même secret.
+  moins de 32 caractères, la gateway refuse de démarrer.** Le User Service signe les tokens avec le même secret
+  (en Docker, il lit aussi `gateway/.env`).
 
 **Identité** — la gateway **supprime** les en-têtes `X-User-Id` et `X-User-Role` envoyés par le client, puis
 les écrit à partir du token vérifié. matching-service remplace alors les `userId` / `authorId` envoyés par le
@@ -66,7 +76,7 @@ ni supprimer le commentaire d'un autre.
 
 Le token n'est jamais écrit (un `token=` dans l'URL est masqué par `***`).
 
-### Tokens de test (en attendant le User Service)
+### Tokens de test (sans passer par la connexion)
 
 ```bash
 cd gateway
@@ -89,7 +99,7 @@ L'interface fonctionne toujours seule sur http://localhost:3004 (le token y est 
 Une ligne dans [`src/routes.js`](src/routes.js) (des exemples sont en commentaire pour chaque membre) :
 
 ```js
-{ prefix: '/api/users', service: 'user-service' },
+{ prefix: '/api/lost-items', service: 'lost-item-service', access: 'read' },
 ```
 
 Le service doit s'inscrire dans Consul **sous ce nom**, avec un check `/health`.

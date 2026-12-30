@@ -1,4 +1,4 @@
-# WinL9it — pile complète : Consul + MongoDB + RabbitMQ + Matching Service + API Gateway
+# WinL9it — pile complète : Consul + MongoDB + RabbitMQ + microservices + API Gateway
 #   copy .env.example .env                    (identifiants RabbitMQ, jamais commité)
 #   docker compose up -d --build
 #   docker compose up -d --scale matching-service=2     → deux instances de matching-service
@@ -27,6 +27,23 @@ services:
       - "127.0.0.1:27020:27017"
     volumes:
       - mongo_matching_data:/data/db
+    networks:
+      - micro-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB des nouveaux services : UN conteneur, UNE base par service (winl9it_user_db, winl9it_lost_db…).
+  # matching-service garde son propre conteneur (mongo-matching) et son volume.
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27021:27017"   # MongoDB Compass, depuis le PC seulement
+    volumes:
+      - mongo_data:/data/db
     networks:
       - micro-net
     healthcheck:
@@ -85,6 +102,28 @@ services:
     networks:
       - micro-net
 
+  # User Service — Adem : inscription, connexion (signe les tokens JWT), utilisateurs et rôles
+  user-service:
+    build: ./user-service
+    restart: unless-stopped
+    # Même JWT_SECRET que la gateway : un seul endroit, gateway/.env (jamais commité)
+    env_file:
+      - ./gateway/.env
+    environment:
+      PORT: 3001
+      MONGO_URI: mongodb://mongo:27017/winl9it_user_db
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      SERVICE_ADDRESS: hostname
+    stop_grace_period: 10s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
   gateway:
     build: ./gateway
     restart: unless-stopped
@@ -106,6 +145,7 @@ services:
 
 volumes:
   mongo_matching_data:
+  mongo_data:
   rabbitmq_data:
 
 networks:

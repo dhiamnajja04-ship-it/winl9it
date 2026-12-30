@@ -9,16 +9,18 @@ function unauthorized(res, message) {
 }
 
 /**
- * Authentification JWT (HS256) :
- *  - lecture (GET) publique ;
- *  - écriture (POST, PUT, PATCH, DELETE) : token valide obligatoire, sinon 401.
- * Les en-têtes d'identité envoyés par le client sont toujours supprimés : seule la gateway
- * les écrit, à partir du token vérifié. Un client ne peut donc pas se faire passer pour un autre.
+ * Authentification JWT (HS256), selon l'accès de la route (routes.js) :
+ *  - 'public'  : aucun token (inscription, connexion) ;
+ *  - 'read'    : lecture (GET) publique, écriture (POST, PUT, PATCH, DELETE) avec un token valide ;
+ *  - 'private' : token valide obligatoire, même pour lire (utilisateurs, demandes, notifications).
+ * Sans token valide : 401. Les en-têtes d'identité envoyés par le client sont toujours supprimés :
+ * seule la gateway les écrit, à partir du token vérifié. Un client ne peut donc pas se faire passer pour un autre.
  */
-function authenticate(req, res, next) {
+const authenticate = (access = 'read') => (req, res, next) => {
   delete req.headers['x-user-id'];
   delete req.headers['x-user-role'];
-  if (PUBLIC_METHODS.includes(req.method)) return next();
+  if (access === 'public' || req.method === 'OPTIONS') return next();
+  if (access === 'read' && PUBLIC_METHODS.includes(req.method)) return next();
 
   const [scheme, token] = (req.get('Authorization') || '').split(' ');
   if (!/^Bearer$/i.test(scheme) || !token) {
@@ -41,7 +43,7 @@ function authenticate(req, res, next) {
   req.headers['x-user-id'] = payload.sub;
   req.headers['x-user-role'] = payload.role;
   next();
-}
+};
 
 /** Réserve une route à certains rôles : 403 sinon (à placer après authenticate) */
 function requireRole(...roles) {

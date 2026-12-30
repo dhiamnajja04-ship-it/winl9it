@@ -5,7 +5,7 @@ Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker
 
 | Membre | Microservice | Branche |
 |---|---|---|
-| Adem Nekaies | User Service | |
+| Adem Nekaies | User Service | `integration` |
 | Feres Ajili | Lost Item Service | |
 | Aymen Manai | Found Item Service | |
 | Dhia Mnajja | Matching Service | `matching-service` |
@@ -82,8 +82,8 @@ Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/READM
 
 Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
 (aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
-instance saine · `502` instance injoignable. Routes actuelles : `/api/matches`, `/api/feedbacks`,
-`/api/posts` → `matching-service`.
+instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
+(token même pour lire) → `user-service` ; `/api/matches`, `/api/feedbacks`, `/api/posts` → `matching-service`.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
 publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) : modifier, changer
@@ -155,7 +155,18 @@ Points relevés à la revue de code et non corrigés pour la remise :
 
 ## User Service — Adem Nekaies
 
-> _À compléter par Adem : dossier, branche, port, base, entités (CRUD + métier), commandes pour lancer et tester._
+Dossier : [`user-service/`](user-service/) · Port : **3001** · Base : `winl9it_user_db` · Détails : [user-service/README.md](user-service/README.md)
+
+Rôle : inscription, connexion, profil ; l'ADMIN gère les utilisateurs et les rôles. Le service **signe les tokens JWT**
+(HS256, `{ sub, role, exp }`, 2 h) avec le même `JWT_SECRET` que la gateway.
+
+| Entité | CRUD | Métier |
+|---|---|---|
+| **User** | `/api/users` (ADMIN) · `/api/users/me` (profil) | Mot de passe haché (bcrypt), jamais renvoyé · inscription = toujours `USER` · compte désactivé → `403` · un ADMIN ne peut ni se supprimer ni changer son propre rôle |
+| **Role** | `/api/roles` (lecture : connecté ; écriture : ADMIN) | Niveau `USER` / `MODERATOR` / `ADMIN` (c'est lui qui va dans le token) · rôles système protégés · rôle utilisé non supprimable |
+
+Premier ADMIN : `docker compose exec user-service npm run create-admin -- <email> <motDePasse> "Nom"`.
+Tests (via la gateway) : `npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **153 assertions**.
 
 ---
 
