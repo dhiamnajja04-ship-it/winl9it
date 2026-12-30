@@ -183,7 +183,7 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 |---|---|
 | `lost-item.created` / `found-item.created` | matching-service crée les correspondances `PROPOSÉ` (score ≥ 50), puis publie `match.created` |
 | `lost-item.deleted` / `found-item.deleted` | matching-service supprime sa copie de l'annonce et rejette ses propositions `PROPOSÉ` |
-| `match.created` | une notification « Correspondance trouvée » à l'auteur de l'objet perdu et à celui de l'objet retrouvé |
+| `match.created` | une notification « Correspondance trouvée » à l'auteur de l'objet perdu et à celui de l'objet retrouvé (publié seulement si au moins un auteur est connu, d'après les copies reçues) |
 | `verification.approved` | correspondance → `CONFIRMÉ` ; notification « Demande approuvée » au demandeur |
 | `verification.rejected` | notification « Demande refusée » (avec la raison) au demandeur |
 | `verification.returned` | correspondance → `RESTITUÉ` ; les deux annonces → `FERMÉE` |

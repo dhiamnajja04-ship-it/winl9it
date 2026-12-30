@@ -1,4 +1,5 @@
-const { handleItemMessage, handleItemDeleted, InvalidMessage } = require('./itemEvents');
+const { handleItemMessage, handleItemDeleted } = require('./itemEvents');
+const InvalidMessage = require('./InvalidMessage');
 const { handleVerificationApproved, handleVerificationReturned } = require('./verificationEvents');
 
 /**

@@ -33,6 +33,8 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 - Événements `lost-item.deleted` / `found-item.deleted` ajoutés : matching supprime la copie et rejette les `PROPOSÉ`.
 - Base matching polluée par les `SIM-*` des tests : à nettoyer en phase 7 APRÈS sauvegarde (mongodump).
 - Photos de test : `tests/files/` (photo.jpg, photo.png, faux.jpg, trop-gros.jpg).
+- matching : `config/rabbitmq.js` ne charge plus rien de `messaging/` (dépendance circulaire cassée) ; les clés sont données
+  par `server.js` (`rabbitmq.start(handler, { keys, whenConnected })`). Ne jamais lancer `require('./src/server.js')` pour un test : ça démarre le service.
 
 ## Avancement
 
@@ -43,13 +45,13 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 2 | lost-item-service (3002) — 126 assertions ; boîte d'envoi ; lost-item.deleted | ✅ |
 | 3 | found-item-service (3003) — 143 assertions ; détail secret | ✅ |
 | 4 | verification-service (3005) — 115 assertions ; HTTP via Consul ; concurrence | ✅ |
-| 5 | notification-service (3006) | ⏳ prochaine étape |
-| 6 | Interface unique via la gateway | ⏳ |
+| 5 | notification-service (3006) — 75 assertions ; matching publie match.created (boîte d'envoi) | ✅ |
+| 6 | Interface unique via la gateway | ⏳ prochaine étape |
 | 7 | Compose final, parcours complet, anciens tests, docs, clone propre, pull request | ⏳ |
 
-Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, matching, gateway.
+Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
-Tests à garder verts : User (153), Lost Item (126), Found Item (143), Verification (115), via 3000, depuis la racine ;
+Tests à garder verts : User (153), Lost Item (126), Found Item (143), Verification (115), Notification (75), via 3000, depuis la racine ;
 collection Matching (172 assertions, sur 3004 et via 3000), sécurité gateway (dossiers 1–5 : 82 assertions, 429, 503),
 collection Revue (58 assertions), scénarios RabbitMQ (`npm run simulate` : match, faible, doublon, invalide).
 
@@ -58,19 +60,11 @@ collection Revue (58 assertions), scénarios RabbitMQ (`npm run simulate` : matc
 Dossier `.outils/` (ignoré par `.git/info/exclude`, jamais commité) :
 `pm.js` (générateur de collections Postman), `build-user.js`, `build-items.js lost|found`, `build-item-swagger.js lost|found`,
 `lib.js` (appels gateway, publication RabbitMQ, files), `events-lost.js`, `events-found.js`, `events-deleted.js lost|found`,
+`events-notification.js` (doublons, invalides, match.created gardé si RabbitMQ coupé), `build-notification.js`, `build-notification-swagger.js`,
 `events-verification.js` (concurrence, 503, RabbitMQ coupé, idempotence), `build-verification.js`, `build-verification-swagger.js`,
 `cleanup.js` (supprime les comptes `@test.tn` restés), `make-images.js`, `ui-test.js`, `swagger-test.js` (Edge, playwright-core).
 
 ## Reprendre ici : ce qui reste
-
-**Phase 5 — matching publie `match.created`** `{ matchId, lostItemId, foundItemId, category, score, lostUserId, foundUserId }`
-(userId lus dans les copies `Item`) par une boîte d'envoi (copier `OutboxMessage` + `outbox.js`, ajouter `publish` et
-`onConnect` à `config/rabbitmq.js` de matching), à chaque création (RabbitMQ, POST, /auto) quand au moins un userId est connu.
-
-**Phase 5 — notification-service (3006)** : Notification `{ userId, type, title, message, link, read, readAt, key }`,
-index unique `{ userId, key }` (idempotence). File `notification-service.events` ← `match.created`,
-`verification.approved`, `verification.rejected`. Routes : liste (les siennes), `unread-count`, détail, `PATCH :id/read`,
-`PATCH read-all`, `DELETE`. Gateway : `/api/notifications` en `private`.
 
 **Phase 6 — interface** : servie par la gateway (dossier `gateway/public`), sans framework, style WinL9it (logo et
 couleurs de `matching-service/public`) : connexion / inscription (token en sessionStorage), annonces + photos,

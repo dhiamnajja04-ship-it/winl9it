@@ -252,6 +252,14 @@ Publiés par le Verification Service ([src/messaging/verificationEvents.js](src/
 `approved` → `CONFIRMÉ` (propositions concurrentes rejetées) ; `returned` → `RESTITUÉ` (en passant par `CONFIRMÉ` si le
 message « approuvé » n'est pas encore arrivé). Reçu deux fois, ou correspondance rejetée : rien ne change.
 
+### Correspondance trouvée (`match.created`, publié)
+
+À chaque nouvelle correspondance (RabbitMQ, `POST /api/matches`, `POST /api/matches/auto`), le service publie
+`{ matchId, lostItemId, foundItemId, category, score, lostUserId, foundUserId }` pour le Notification Service. Les auteurs
+sont lus dans les copies reçues (`Item`) ; si aucun n'est connu, rien n'est publié. Envoi par une **boîte d'envoi**
+([src/messaging/outbox.js](src/messaging/outbox.js)) : si RabbitMQ est éteint, le message part à son retour
+(`/health` affiche `messagesEnAttente`).
+
 ### Ce que fait le Matching Service
 
 | Règle | Comment |

@@ -29,8 +29,8 @@ const ROUTES = [
   // Verification Service — Yassine : token même pour lire
   { prefix: '/api/verifications', service: 'verification-service', access: 'private' },
 
-  // À décommenter quand le service sera prêt
-  // { prefix: '/api/notifications', service: 'notification-service', access: 'private' }, // port 3006
+  // Notification Service (partagé) : chacun ne voit que ses notifications
+  { prefix: '/api/notifications', service: 'notification-service', access: 'private' },
 ];
 
 /**

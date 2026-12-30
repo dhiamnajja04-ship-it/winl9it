@@ -5,6 +5,7 @@ const { archivePostsOfMatches } = require('../utils/postSync');
 const { computeScore, scoreLevel } = require('../utils/scoring');
 const { STATUSES } = require('../utils/workflow');
 const { checkStatusChange, rejectConcurrentMatches } = require('../utils/matchStatus');
+const { publishMatchCreated } = require('../messaging/matchEvents');
 const { computeCriteria, validateItem } = require('../utils/similarity');
 const { isTaken, TAKEN_MESSAGE } = require('../utils/exclusivity');
 
@@ -34,6 +35,7 @@ exports.createMatch = async (req, res, next) => {
       return res.status(409).json({ success: false, message: TAKEN_MESSAGE });
     }
     const match = await Match.create(data);
+    await publishMatchCreated(match); // notification aux auteurs des annonces (s'ils sont connus)
     res.status(201).json({ success: true, message: 'Correspondance ajoutée', data: match });
   } catch (err) {
     next(err);
@@ -253,6 +255,7 @@ exports.autoMatch = async (req, res, next) => {
       score,
       notes,
     });
+    await publishMatchCreated(match);
     res.status(201).json({ success: true, message: 'Correspondance calculée et ajoutée', data: match, details, niveau: result.niveau });
   } catch (err) {
     next(err);

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const Match = require('../models/Match');
-const { InvalidMessage } = require('./itemEvents');
+const InvalidMessage = require('./InvalidMessage');
 const { checkStatusChange, rejectConcurrentMatches } = require('../utils/matchStatus');
 
 /**

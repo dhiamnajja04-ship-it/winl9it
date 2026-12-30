@@ -83,7 +83,7 @@ Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/READM
 Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
 (aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
 instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
-(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/verifications` (token même pour lire) → `verification-service` ; `/api/matches`, `/api/feedbacks`,
+(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/verifications` et `/api/notifications` (token même pour lire) → `verification-service`, `notification-service` ; `/api/matches`, `/api/feedbacks`,
 `/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
@@ -151,6 +151,16 @@ Points relevés à la revue de code et non corrigés pour la remise :
 | L'ancien mot de passe RabbitMQ (`winl9it`) reste dans l'**historique** Git : il a été changé, il ne fonctionne plus | historique Git | aucun (pas de réécriture de l'historique) |
 | Après un `docker kill`, Docker relance l'instance (`restart: unless-stopped`) : les 502 durent jusqu'à ce que Consul la revoie saine | `docker-compose.yml` | — |
 | `npm run dev` pendant que la pile Docker tourne : l'instance locale se branche sur la même file RabbitMQ et traite des messages avec la base locale | `matching-service/.env` | arrêter la pile Docker, ou mettre `RABBITMQ_URL=amqp://localhost:5699` dans `.env` |
+
+### Notification Service (partagé)
+
+Dossier : [`notification-service/`](notification-service/) · Port : **3006** · Base : `winl9it_notification_db` · Détails : [notification-service/README.md](notification-service/README.md)
+
+Notifications créées **uniquement** à partir des événements RabbitMQ : `match.created` (« Correspondance trouvée », aux deux
+auteurs), `verification.approved` / `verification.rejected` (au demandeur). Chacun ne voit que les siennes (même un ADMIN),
+lues / non lues, pas d'e-mail ; un message reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).
+Le Matching Service publie `match.created` par une boîte d'envoi, comme les autres services.
+Tests (via la gateway) : `npx newman run notification-service/postman/WinL9it-Notification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **75 assertions**.
 
 ---
 

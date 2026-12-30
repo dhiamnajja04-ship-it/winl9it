@@ -4,13 +4,16 @@ const { computeCriteria, validateItem } = require('../utils/similarity');
 const { computeScore } = require('../utils/scoring');
 const { isTaken } = require('../utils/exclusivity');
 const { archivePostsOfMatches } = require('../utils/postSync');
+const { publishMatchCreated } = require('./matchEvents');
+const InvalidMessage = require('./InvalidMessage');
 
 /**
  * Traitement des messages « objet perdu publié » et « objet retrouvé publié » (RabbitMQ) :
  *   1. vérifier le message ;
  *   2. garder une copie minimale de l'objet ;
  *   3. le comparer aux objets de l'autre type et de même catégorie (calcul de score existant) ;
- *   4. créer une correspondance PROPOSÉ si le score atteint le seuil (MATCH_THRESHOLD, 50 par défaut).
+ *   4. créer une correspondance PROPOSÉ si le score atteint le seuil (MATCH_THRESHOLD, 50 par défaut),
+ *      puis publier match.created (notification aux deux auteurs).
  * Un message reçu deux fois ne crée aucun doublon (index uniques sur la copie et sur la paire).
  */
 const TYPES = { 'lost-item.created': 'LOST', 'found-item.created': 'FOUND' };
@@ -27,8 +30,6 @@ function readThreshold(raw = process.env.MATCH_THRESHOLD) {
 }
 const THRESHOLD = readThreshold();
 
-/** Message impossible à traiter (il ira dans la file d'erreurs, sans bloquer les autres) */
-class InvalidMessage extends Error {}
 
 /** Contenu JSON d'un message, ou InvalidMessage */
 function parseJson(content) {
@@ -107,6 +108,7 @@ async function handleItemMessage(routingKey, content) {
         history: [{ from: null, to: 'PROPOSÉ', comment: `Création automatique (RabbitMQ, ${routingKey})` }],
       });
       summary.created.push({ id: String(match._id), lostItemId: lost.itemId, foundItemId: found.itemId, score });
+      await publishMatchCreated(match); // « correspondance trouvée » : notification aux deux auteurs
     } catch (err) {
       if (err.code !== 11000) throw err;
       summary.skipped++; // la paire existe déjà (message reçu deux fois, ou correspondance saisie à la main)

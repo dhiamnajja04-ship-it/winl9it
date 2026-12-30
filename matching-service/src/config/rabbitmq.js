@@ -1,7 +1,6 @@
 const amqp = require('amqplib');
 const mongoose = require('mongoose');
-const { InvalidMessage } = require('../messaging/itemEvents');
-const { ROUTING_KEYS } = require('../messaging/dispatch');
+const InvalidMessage = require('../messaging/InvalidMessage');
 const { rabbitmqUrl } = require('./rabbitmqUrl');
 
 /**
@@ -15,6 +14,7 @@ const { rabbitmqUrl } = require('./rabbitmqUrl');
  *   il ne bloque pas les messages suivants ;
  * - MongoDB injoignable → message remis dans la file 5 s plus tard (il n'est pas perdu) ;
  * - RabbitMQ éteint : le service continue et réessaie toutes les 5 s.
+ * Publication (match.created) : par la boîte d'envoi (messaging/outbox.js), sur le même canal « confirm ».
  */
 const URL = rabbitmqUrl(); // identifiants lus dans .env (RABBITMQ_USER / RABBITMQ_PASS)
 const EXCHANGE = 'winl9it.events';
@@ -24,6 +24,8 @@ const RETRY_MS = 5000;
 
 let connection = null;
 let channel = null;
+let routingKeys = []; // clés liées à la file : données par server.js (messaging/dispatch.js)
+let onConnect = null; // appelé à chaque connexion : la boîte d'envoi envoie ses messages en attente
 let timer = null;
 let stopping = false;
 
@@ -54,12 +56,13 @@ async function connect(handler) {
     await ch.assertExchange(EXCHANGE, 'topic', { durable: true });
     await ch.assertQueue(QUEUE, { durable: true });
     await ch.assertQueue(ERROR_QUEUE, { durable: true });
-    for (const key of ROUTING_KEYS) await ch.bindQueue(QUEUE, EXCHANGE, key);
+    for (const key of routingKeys) await ch.bindQueue(QUEUE, EXCHANGE, key);
     await ch.prefetch(1); // un message à la fois par instance : répartition équitable
     // ack / nack sur le canal qui a reçu le message (ch), pas sur un canal créé après une reconnexion
     await ch.consume(QUEUE, (msg) => onMessage(ch, msg, handler));
     channel = ch;
-    console.log(`✅ RabbitMQ connecté : file ${QUEUE} ← ${EXCHANGE} (${ROUTING_KEYS.join(', ')})`);
+    console.log(`✅ RabbitMQ connecté : file ${QUEUE} ← ${EXCHANGE} (${routingKeys.join(', ')})`);
+    if (onConnect) onConnect();
   } catch (err) {
     // err.message est vide quand plusieurs adresses échouent (localhost = IPv4 + IPv6) : on affiche alors le code
     console.warn(`⚠️  RabbitMQ injoignable (${err.message || err.code}) : nouvel essai dans ${RETRY_MS / 1000} s`);
@@ -122,8 +125,24 @@ async function onMessage(ch, msg, handler) {
   }
 }
 
+/** Publie un message (JSON, persistant) ; la promesse se termine quand RabbitMQ l'a confirmé (match.created) */
+function publish(routingKey, payload) {
+  return new Promise((resolve, reject) => {
+    if (!channel) return reject(new Error('RabbitMQ non connecté'));
+    try {
+      channel.publish(EXCHANGE, routingKey, Buffer.from(JSON.stringify(payload)),
+        { persistent: true, contentType: 'application/json' },
+        (err) => (err ? reject(err) : resolve()));
+    } catch (err) {
+      reject(err); // canal fermé entre-temps
+    }
+  });
+}
+
 /** Démarre la réception des messages ; ne lève jamais d'erreur (RabbitMQ peut être éteint) */
-async function start(handler) {
+async function start(handler, { keys, whenConnected = null }) {
+  routingKeys = keys;
+  onConnect = whenConnected;
   stopping = false;
   await connect(handler);
 }
@@ -137,5 +156,6 @@ async function stop() {
 
 /** État pour /health (information seulement : /health ne dépend pas de RabbitMQ) */
 const status = () => (channel ? 'UP' : 'DOWN');
+const isConnected = () => Boolean(channel);
 
-module.exports = { start, stop, status, EXCHANGE, QUEUE, ERROR_QUEUE, ROUTING_KEYS };
+module.exports = { start, stop, publish, status, isConnected, EXCHANGE, QUEUE, ERROR_QUEUE };

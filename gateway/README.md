@@ -48,7 +48,7 @@ S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / 
   |---|---|---|
   | `public` | `/api/auth` (inscription, connexion) | aucun token |
   | `read` | `/api/lost-items`, `/api/found-items`, `/api/matches`, `/api/feedbacks`, `/api/posts` | `GET` public (avec un token : vérifié, et l'utilisateur est transmis) ; `POST`, `PUT`, `PATCH`, `DELETE` : `Authorization: Bearer <token>` |
-  | `private` | `/api/users`, `/api/roles`, `/api/verifications` | token obligatoire, même pour lire |
+  | `private` | `/api/users`, `/api/roles`, `/api/verifications`, `/api/notifications` | token obligatoire, même pour lire |
 
 - Correspondances : modifier (`PUT /api/matches/:id`, qui peut aussi changer le statut), changer le statut
   (`PATCH /api/matches/:id/status`) ou supprimer (`DELETE /api/matches/:id`) : réservé à `MODERATOR` et `ADMIN`.
