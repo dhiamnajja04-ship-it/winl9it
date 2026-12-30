@@ -42,5 +42,5 @@ décider de **sa propre** demande (`403`) ; un refus exige une raison.
 le Notification Service prévient le demandeur. `verification.returned` → correspondance `RESTITUÉ`, et les deux
 annonces `FERMÉE` (chaque service a sa propre file). Chaque service ignore un message reçu deux fois.
 
-**Tests** : 115 assertions (parcours réel jusqu'à la restitution) + tests de concurrence, de panne de RabbitMQ et de
+**Tests** : 134 assertions (parcours réel jusqu'à la restitution ; commentaire trop long refusé avant d'enregistrer) + tests de concurrence, de panne de RabbitMQ et de
 service arrêté.

@@ -125,7 +125,7 @@ npm run interface                                   # le parcours complet dans M
 | User Service | 153 |
 | Lost Item Service | 126 |
 | Found Item Service | 143 |
-| Verification Service | 115 |
+| Verification Service | 134 |
 | Notification Service | 75 |
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
 | Corrections de la revue de code (via 3000, et sur 3004 seul) | 58 |

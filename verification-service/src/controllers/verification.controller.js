@@ -8,6 +8,7 @@ const { getJson } = require('../utils/services');
 const { STATUSES, TRANSITIONS, ACTIVE, canTransition } = require('../utils/workflow');
 
 const isModerator = (user) => ['MODERATOR', 'ADMIN'].includes(user.role);
+const COMMENT_MAX = 500; // comme decisionComment (VerificationRequest) et comment (VerificationStatus)
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
 
 /** La correspondance (matching-service) existe-t-elle, et permet-elle encore une restitution ? */
@@ -154,6 +155,8 @@ exports.changeStatus = async (req, res, next) => {
     }
     const text = typeof comment === 'string' ? comment.trim() : '';
     if (status === 'REFUSÉE' && text.length < 3) return fail(res, 400, 'La raison du refus est obligatoire (comment)');
+    // Vérifié AVANT d'enregistrer : sinon la décision serait gardée, puis l'historique refusé (400) et l'événement jamais envoyé
+    if (text.length > COMMENT_MAX) return fail(res, 400, `Commentaire : ${COMMENT_MAX} caractères maximum`);
     if (status === 'APPROUVÉE') {
       // La correspondance a pu être rejetée depuis la demande : on la redemande au Matching Service
       const { error } = await fetchMatch(request.matchId);

@@ -26,7 +26,7 @@ npm run interface    # le parcours complet dans Microsoft Edge (captures dans in
 | User Service | `user-service/postman/` | 153 |
 | Lost Item Service | `lost-item-service/postman/` | 126 |
 | Found Item Service | `found-item-service/postman/` | 143 |
-| Verification Service | `verification-service/postman/` | 115 |
+| Verification Service | `verification-service/postman/` | 134 |
 | Notification Service | `notification-service/postman/` | 75 |
 | Matching Service | `matching-service/postman/WinL9it-Matching-Service…` | 172 |
 | Corrections de la revue de code | `matching-service/postman/…-Revue…` | 58 |
