@@ -33,7 +33,8 @@ Aucune adresse n'est écrite en dur. Aucune instance saine → `503` ; instance 
 `--scale matching-service=2`, les requêtes sont réparties (en-tête `X-Instance`).
 
 **3. Comment la gateway protège-t-elle les services ?**
-Limite par IP (`429`) ; JWT HS256 (algorithme imposé, `exp` obligatoire) selon l'accès de la route ; rôles (`403`
+Limite par IP (`429`), et 10 connexions **ratées** par 15 min sur `/api/auth/login` (`429`, contre la devinette de
+mots de passe) ; JWT HS256 (algorithme imposé, `exp` obligatoire) selon l'accès de la route ; rôles (`403`
 pour créer ou décider d'une correspondance, ou décider d'une demande) ; elle **supprime** les `X-User-*` du client et les réécrit depuis
 le token ; elle ne transmet pas `Authorization` ; chemin avec `//`, `` ou `%5C` refusé (le proxy les change en `/` :
 la règle des rôles serait contournée). Le Matching Service revérifie le rôle. Seul son port est ouvert au réseau.
@@ -49,5 +50,5 @@ Une seule adresse, même origine que l'API (pas de CORS), et le token reste dans
 lu dans le token ne sert qu'à afficher le bon menu : ce sont la gateway et les services qui décident. Toutes les
 valeurs affichées sont échappées : un titre contenant du HTML s'affiche comme du texte.
 
-**Tests** : Matching 172 (sur 3004 et via 3000) + corrections 82 ; sécurité de la gateway 97 + chemins «  » 7 + 429 + 503 ; parcours
+**Tests** : Matching 172 (sur 3004 et via 3000) + corrections 82 ; sécurité de la gateway 97 + chemins «  » 7 + 429 + connexions ratées 21 + 503 ; parcours
 complet 58 ; interface dans Edge 26.

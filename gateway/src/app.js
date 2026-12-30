@@ -4,7 +4,7 @@ const { createProxyMiddleware } = require('http-proxy-middleware');
 const { ROUTES, DOCS } = require('./routes');
 const { healthyInstances, pickInstance } = require('./config/consul');
 const logger = require('./middlewares/logger');
-const { rateLimiter } = require('./middlewares/rateLimit');
+const { rateLimiter, loginLimiter } = require('./middlewares/rateLimit');
 const { authenticate, requireRole } = require('./middlewares/auth');
 
 const app = express();
@@ -15,6 +15,7 @@ const app = express();
 
 app.use(logger); // en premier : même les réponses 401, 404 et 429 sont journalisées
 app.use(rateLimiter); // 429 au-delà du seuil, par IP
+app.post('/api/auth/login', loginLimiter); // 429 après trop de connexions ratées (devinette de mots de passe)
 
 // Chemin contenant « // », « \ » ou « %5C » (un « \ » encodé) refusé : le proxy fusionne « // » en « / » et
 // change « \ » en « / » (url.parse), donc la gateway et le service ne verraient pas le même chemin

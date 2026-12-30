@@ -129,7 +129,7 @@ npm run interface                                   # le parcours complet dans M
 | Notification Service | 75 |
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
 | Corrections de la revue de code (via 3000, et sur 3004 seul) | 82 |
-| Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · 503 | 97 · 3 · 4 |
+| Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · connexions ratées (429) · 503 | 97 · 3 · 21 · 4 |
 | Chemins avec «  » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
 | Interface dans Edge | 26 vérifications |
@@ -207,7 +207,7 @@ reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).
 
 Port **3000** · Détails : [gateway/README.md](gateway/README.md)
 
-Point d'entrée unique et **interface unique**. Pour chaque requête : journal → limite par IP (`429`) → route connue
+Point d'entrée unique et **interface unique**. Pour chaque requête : journal → limite par IP (`429` ; à la connexion, 10 échecs par 15 min) → route connue
 (`404` sinon) → JWT selon l'accès de la route → rôle (`403`) → instance saine trouvée dans Consul (`503` sinon) →
 transmission (`502` si l'instance ne répond pas).
 
@@ -227,6 +227,7 @@ Points connus, non corrigés pour la remise :
 
 | Limite | Où | Piste |
 |---|---|---|
+| Les limites `429` (requêtes, connexions ratées) comptent **par IP et en mémoire** : derrière Docker Desktop, tous les clients du PC ont la même IP ; chaque instance de la gateway a ses compteurs, remis à zéro à son redémarrage | `gateway/src/middlewares/rateLimit.js` | stockage partagé (Redis) et `trust proxy` derrière un vrai proxy |
 | Deux confirmations **au même instant** sur deux propositions du même objet peuvent toutes deux réussir (contrôle d'exclusivité et enregistrement non atomiques) | `matching-service/src/utils/matchStatus.js` | index unique partiel, comme pour les demandes de restitution |
 | Écrire l'annonce puis le message de la boîte d'envoi : deux écritures, sans transaction (MongoDB seul, sans « replica set ») ; une panne exactement entre les deux perd l'événement | services avec une boîte d'envoi | transaction MongoDB (replica set) |
 | Avec plusieurs instances, un même message de la boîte d'envoi peut partir deux fois | `messaging/outbox.js` | sans conséquence : tous les consommateurs sont idempotents |

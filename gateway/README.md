@@ -25,6 +25,7 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 | Situation | Réponse |
 |---|---|
 | Plus de `RATE_LIMIT_MAX` requêtes par fenêtre, pour une même IP | **429** (+ `Retry-After`) |
+| Plus de `LOGIN_LIMIT_MAX` connexions **ratées** (`POST /api/auth/login`) par fenêtre, pour une même IP | **429**, même avec le bon mot de passe, jusqu'à la fin de la fenêtre |
 | Chemin contenant `//`, `` ou `%5C` (le proxy les change en `/` : la règle des rôles serait contournée) | **400** |
 | Route inconnue | **404** |
 | Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
@@ -66,6 +67,11 @@ ni supprimer le commentaire d'un autre.
 
 **Limite de requêtes** — `RATE_LIMIT_MAX` requêtes par fenêtre de `RATE_LIMIT_WINDOW_S` secondes et par IP
 (500 / 60 s par défaut, assez pour newman). L'IP est celle de la connexion : un faux `X-Forwarded-For` ne change rien.
+
+**Connexions ratées** — `POST /api/auth/login` a sa propre limite : `LOGIN_LIMIT_MAX` connexions **ratées** (réponse
+400 ou plus) par fenêtre de `LOGIN_LIMIT_WINDOW_S` secondes et par IP (10 / 900 s = 15 min par défaut), puis `429`.
+Les connexions réussies ne comptent pas : on freine celui qui devine des mots de passe. Compteurs en mémoire :
+`docker compose restart gateway` les remet à zéro.
 
 **Journal** — exemple :
 
@@ -159,6 +165,10 @@ node ../tests/securite/antislash.test.js
 # 429 : relancer la gateway avec RATE_LIMIT_MAX=5 dans gateway/.env (docker compose up -d gateway), puis
 npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas"
 
+# Connexions ratées : juste après docker compose restart gateway (10 ratées → 401, la 11e → 429) ; ensuite, relancer
+# la gateway (l'IP reste bloquée 15 min pour la connexion)
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "9. Connexions ratées (429) — juste après docker compose restart gateway"
+
 # 503 : docker compose stop matching-service, puis
 npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "7. Service arrêté (503) — matching-service arrêté"
 
@@ -185,6 +195,7 @@ Autres limites : [README racine → Limites connues](../README.md#limites-connue
 | `CONSUL_PORT` | `8500` | `8500` |
 | `JWT_SECRET` | 32 caractères minimum | idem (lu dans `gateway/.env`) |
 | `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_S` | `500` / `60` | idem |
+| `LOGIN_LIMIT_MAX` / `LOGIN_LIMIT_WINDOW_S` | `10` / `900` (connexions ratées) | idem |
 
 ## Structure
 

@@ -21,6 +21,10 @@ npm run all          # les 9 collections et le script des chemins avec «  », v
 npm run interface    # le parcours complet dans Microsoft Edge (captures dans interface/captures/)
 ```
 
+⚠️ La gateway bloque une IP après **10 connexions ratées en 15 minutes** (`LOGIN_LIMIT_MAX`), et la collection User
+en fait 7 exprès (mauvais mot de passe…). Pour relancer la batterie moins de 15 minutes après : `docker compose restart
+gateway` (les compteurs sont en mémoire), ou monter `LOGIN_LIMIT_MAX` dans `gateway/.env` le temps des tests puis remettre 10.
+
 | Collection | Fichier | Assertions |
 |---|---|---|
 | User Service | `user-service/postman/` | 157 |
@@ -51,6 +55,7 @@ les 0,4 s (20 s au plus) jusqu'au résultat.
 
 | Test | Comment |
 |---|---|
+| **429 à la connexion** (connexions ratées) | `docker compose restart gateway` (compteurs à zéro), puis `npx newman run gateway/postman/WinL9it-Gateway-Securite.postman_collection.json -g gateway/postman/tokens.postman_globals.json --folder "9. Connexions ratées (429) — juste après docker compose restart gateway"` ; relancer la gateway ensuite |
 | **429** (limite de requêtes) | mettre `RATE_LIMIT_MAX=5` dans `gateway/.env`, `docker compose up -d gateway`, puis `npx newman run gateway/postman/WinL9it-Gateway-Securite.postman_collection.json -g gateway/postman/tokens.postman_globals.json --folder "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas"` ; remettre 500 |
 | **503** (service arrêté) | `docker compose stop matching-service`, puis le dossier `"7. Service arrêté (503) — matching-service arrêté"` ; `docker compose start matching-service` |
 | **Matching Service seul (3004)** | dans `matching-service/`, avec le MongoDB local : `CONSUL_PORT=8599 RABBITMQ_URL=amqp://localhost:5699 npm start` (adresses volontairement injoignables : le service ne rejoint ni le registre ni la file RabbitMQ de la pile Docker), puis `npm run all:3004`, ou les deux collections Matching avec `-e matching-service/postman/WinL9it-Local.postman_environment.json` et sans tokens |
