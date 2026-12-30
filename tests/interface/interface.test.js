@@ -62,7 +62,13 @@ const users = {
     if (n.classList && n.classList.contains('error')) window.__toast(n.textContent);
   }))).observe(document.body, { childList: true, subtree: true })));
   let dialogs = 0;
-  page.on('dialog', async (d) => { dialogs++; await d.accept(d.type() === 'prompt' ? 'Détail secret vérifié' : undefined); });
+  let dismissed = 0;
+  let cancelNext = false; // true : la prochaine boîte de dialogue est fermée avec « Annuler »
+  page.on('dialog', async (d) => {
+    if (cancelNext) { cancelNext = false; dismissed++; return d.dismiss(); }
+    dialogs++;
+    await d.accept(d.type() === 'prompt' ? 'Détail secret vérifié' : undefined);
+  });
   // Attendre la fin d'une navigation de l'interface (numéro #app[data-nav] plus grand, aria-busy = false)
   const nav = () => page.evaluate(() => Number((document.querySelector('#app') || {}).dataset?.nav || 0));
   const settled = (before) => page.waitForFunction((b) => {
@@ -157,6 +163,20 @@ const users = {
   console.log('6. Le modérateur compare la preuve au détail secret, approuve, puis l\'objet est remis');
   await login(users.MOD);
   check((await page.locator('#nav').innerText()).includes('Modération'), 'menu « Modération »');
+  // « Rejeter » ou « Confirmer », puis « Annuler » dans la boîte du commentaire : aucune requête ne doit partir.
+  // Les requêtes …/status sont notées puis bloquées : même en cas d'erreur, la correspondance ne change pas.
+  await go(`#/correspondance/${matchId}`);
+  const sent = [];
+  await page.route('**/api/matches/*/status', (route) => { sent.push(route.request().method()); return route.abort(); });
+  for (const status of ['REJETÉ', 'CONFIRMÉ']) {
+    cancelNext = true;
+    await page.click(`[data-status="${status}"]`);
+    await sleep(800); // le temps qu'une requête parte, s'il y en a une
+  }
+  await page.unroute('**/api/matches/*/status');
+  check(sent.length === 0 && dismissed === 2, '« Annuler » (Rejeter, Confirmer) : aucune requête envoyée', `${sent.length} requête(s) …/status`);
+  const stillProposed = (await api('GET', `/api/matches/${matchId}`)).body.data.status;
+  check(stillProposed === 'PROPOSÉ', 'la correspondance est toujours PROPOSÉ', stillProposed);
   await go('#/demandes');
   const card = page.locator('.card', { hasText: `Sac à dos Decathlon ${run}` }).first();
   check((await card.innerText()).includes('Autocollant Real Madrid'), 'la preuve est affichée à côté du détail secret');
@@ -226,6 +246,6 @@ const users = {
   for (const r of roles) await api('DELETE', `/api/roles/${r._id}`, { token: A });
   const all = (await api('GET', `/api/users?q=.ui.${run}@test.tn`, { token: A })).body.data;
   for (const u of all) await api('DELETE', `/api/users/${u._id}`, { token: A });
-  console.log(`(nettoyage : ${all.length} comptes, ${reqs.length} demande(s) ; boîtes de dialogue acceptées : ${dialogs})`);
+  console.log(`(nettoyage : ${all.length} comptes, ${reqs.length} demande(s) ; boîtes de dialogue acceptées : ${dialogs}, annulées : ${dismissed})`);
   process.exit(summary() ? 1 : 0);
 })().catch((e) => { console.error('✖', e.message); process.exit(1); });

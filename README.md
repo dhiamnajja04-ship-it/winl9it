@@ -132,7 +132,7 @@ npm run interface                                   # le parcours complet dans M
 | Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · 503 | 97 · 3 · 4 |
 | Chemins avec «  » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
-| Interface dans Edge | 24 vérifications |
+| Interface dans Edge | 26 vérifications |
 
 ## User Service — Adem Nekaies
 

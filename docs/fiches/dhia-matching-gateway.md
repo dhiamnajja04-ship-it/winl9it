@@ -50,4 +50,4 @@ lu dans le token ne sert qu'à afficher le bon menu : ce sont la gateway et les 
 valeurs affichées sont échappées : un titre contenant du HTML s'affiche comme du texte.
 
 **Tests** : Matching 172 (sur 3004 et via 3000) + corrections 82 ; sécurité de la gateway 97 + chemins «  » 7 + 429 + 503 ; parcours
-complet 58 ; interface dans Edge 24.
+complet 58 ; interface dans Edge 26.

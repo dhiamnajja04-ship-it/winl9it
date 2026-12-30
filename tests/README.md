@@ -33,7 +33,7 @@ npm run interface    # le parcours complet dans Microsoft Edge (captures dans in
 | Sécurité de la gateway (dossiers 1 à 5, 8) | `gateway/postman/` | 97 |
 | Chemins avec «  » (newman ne sait pas les envoyer) | [`securite/antislash.test.js`](securite/antislash.test.js) | 7 |
 | **Parcours complet** | [`parcours/`](parcours/) | 58 |
-| Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 24 vérifications |
+| Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 26 vérifications (dont « Annuler » n'envoie rien) |
 
 Une seule collection : `npx newman run <collection> -g gateway/postman/tokens.postman_globals.json` **depuis la racine**
 (les photos de test sont dans [`files/`](files/) : `photo.jpg`, `photo.png`, `faux.jpg` → 415, `trop-gros.jpg` → 413).

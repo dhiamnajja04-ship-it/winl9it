@@ -91,7 +91,8 @@ export async function matchDetail(root, id) {
     if (ok) location.hash = '#/demandes';
   };
   $$('[data-status]', root).forEach((b) => { b.onclick = async () => {
-    const comment = prompt(`Commentaire (${b.dataset.status})`, '') ?? '';
+    const comment = prompt(`Commentaire (${b.dataset.status})`, '');
+    if (comment === null) return; // « Annuler » : rien n'est envoyé
     if (await act(b, () => api('PATCH', `/api/matches/${id}/status`, { status: b.dataset.status, comment }), `Correspondance ${b.dataset.status}`)) reload();
   }; });
   // Avis : la gateway remplace userId par l'utilisateur du token
