@@ -1,12 +1,13 @@
 const amqp = require('amqplib');
 const mongoose = require('mongoose');
 const { InvalidMessage } = require('../messaging/itemEvents');
+const { ROUTING_KEYS } = require('../messaging/dispatch');
 const { rabbitmqUrl } = require('./rabbitmqUrl');
 
 /**
  * RabbitMQ — réception des événements des autres services.
  *   Exchange « winl9it.events » (topic, durable) → file durable « matching-service.items »,
- *   liée aux clés lost-item.created et found-item.created. La file est PARTAGÉE : avec plusieurs
+ *   liée aux clés de messaging/dispatch.js (objets publiés, supprimés…). La file est PARTAGÉE : avec plusieurs
  *   instances, chaque message est traité par une seule d'entre elles.
  *
  * - ack seulement après le traitement : si l'instance s'arrête avant, RabbitMQ redonne le message ;
@@ -19,7 +20,6 @@ const URL = rabbitmqUrl(); // identifiants lus dans .env (RABBITMQ_USER / RABBIT
 const EXCHANGE = 'winl9it.events';
 const QUEUE = 'matching-service.items';
 const ERROR_QUEUE = 'matching-service.items.errors';
-const ROUTING_KEYS = ['lost-item.created', 'found-item.created'];
 const RETRY_MS = 5000;
 
 let connection = null;
@@ -95,6 +95,11 @@ async function onMessage(ch, msg, handler) {
   const key = msg.fields.routingKey;
   try {
     const s = await handler(key, msg.content);
+    if (typeof s === 'string') { // résumé déjà rédigé (annonce supprimée…)
+      console.log(`📨 ${key} : ${s}`);
+      safe(() => ch.ack(msg));
+      return;
+    }
     const created = s.created.map((m) => `${m.lostItemId} ↔ ${m.foundItemId} (score ${m.score})`).join(', ');
     console.log(`📨 ${key} ${s.itemId} : ${s.compared} comparé(s), ${s.created.length} correspondance(s) créée(s)` +
       `${created ? ` [${created}]` : ''}, ${s.belowThreshold} sous le seuil, ${s.skipped} ignorée(s)`);

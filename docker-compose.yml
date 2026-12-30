@@ -124,6 +124,29 @@ services:
     networks:
       - micro-net
 
+  # Lost Item Service — Feres : annonces d'objets perdus + photos ; publie lost-item.created
+  lost-item-service:
+    build: ./lost-item-service
+    restart: unless-stopped
+    environment:
+      PORT: 3002
+      MONGO_URI: mongodb://mongo:27017/winl9it_lost_db
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      SERVICE_ADDRESS: hostname
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env}
+    # Pas de depends_on rabbitmq : les messages attendent dans la boîte d'envoi tant que RabbitMQ est éteint
+    stop_grace_period: 10s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
   gateway:
     build: ./gateway
     restart: unless-stopped

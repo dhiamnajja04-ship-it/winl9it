@@ -1,0 +1,54 @@
+const mongoose = require('mongoose');
+const { STATUSES } = require('../utils/workflow');
+
+/**
+ * Entité 1 — LostItem : une annonce d'objet perdu.
+ * Les photos sont dans une autre entité (LostItemMedia) : la liste des annonces reste légère.
+ */
+const CATEGORIES = ['Accessoires', 'Clés', 'Électronique', 'Documents', 'Vêtements', 'Portefeuille', 'Autre'];
+
+const lostItemSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: [true, 'Le titre est obligatoire'],
+      trim: true,
+      minlength: [3, 'Titre : 3 caractères minimum'],
+      maxlength: [100, 'Titre : 100 caractères maximum'],
+    },
+    description: {
+      type: String,
+      required: [true, 'La description est obligatoire'],
+      trim: true,
+      minlength: [10, 'Description : 10 caractères minimum'],
+      maxlength: [2000, 'Description : 2000 caractères maximum'],
+    },
+    // Mêmes catégories que le Matching Service (il compare les objets d'une même catégorie)
+    category: {
+      type: String,
+      required: [true, 'La catégorie est obligatoire'],
+      enum: { values: CATEGORIES, message: `Catégorie invalide : {VALUE} (attendu : ${CATEGORIES.join(', ')})` },
+    },
+    // Lieu de la perte (GPS) : sert au calcul de distance du matching
+    location: {
+      lat: { type: Number, required: [true, 'location.lat est obligatoire'], min: [-90, 'lat entre -90 et 90'], max: [90, 'lat entre -90 et 90'] },
+      lng: { type: Number, required: [true, 'location.lng est obligatoire'], min: [-180, 'lng entre -180 et 180'], max: [180, 'lng entre -180 et 180'] },
+    },
+    place: { type: String, trim: true, maxlength: [100, 'Lieu : 100 caractères maximum'] }, // ex. « Gare de Tunis »
+    date: {
+      type: Date,
+      required: [true, 'La date de la perte est obligatoire'],
+      validate: { validator: (v) => v <= new Date(), message: 'La date ne peut pas être dans le futur' },
+    },
+    status: { type: String, enum: STATUSES, default: 'OUVERTE' },
+    userId: { type: String, required: true, trim: true }, // auteur = X-User-Id (jamais le corps de la requête)
+    closedAt: { type: Date, default: null },
+    closedReason: { type: String, trim: true, maxlength: 300 },
+  },
+  { timestamps: true, toJSON: { versionKey: false } }
+);
+
+lostItemSchema.index({ status: 1, category: 1, createdAt: -1 });
+lostItemSchema.index({ userId: 1, createdAt: -1 });
+
+module.exports = mongoose.model('LostItem', lostItemSchema);

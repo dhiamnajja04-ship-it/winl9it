@@ -48,6 +48,9 @@ champs, rôles et événements RabbitMQ. Un changement ici se discute avec toute
 | `/api/verifications` | verification-service | **token obligatoire**, même pour lire |
 | `/api/notifications` | notification-service | **token obligatoire**, même pour lire |
 
+**Lecture publique** : un `GET` sans token est anonyme ; un `GET` **avec** un token le fait vérifier (`401` s'il est
+invalide) et l'utilisateur est transmis (« mes annonces », détail secret visible par l'auteur…).
+
 Règles de rôle vérifiées **par la gateway** (`403`) :
 - `PUT`, `PATCH …/status`, `DELETE` sur `/api/matches/:id` : `MODERATOR`, `ADMIN` ;
 - `PATCH /api/verifications/:id/status` : `MODERATOR`, `ADMIN`.
@@ -91,7 +94,7 @@ Même API pour les deux, avec `/api/lost-items` ou `/api/found-items` :
 | GET | `/:id` | public | Détail (avec la liste des photos) |
 | PUT | `/:id` | auteur, MODERATOR, ADMIN | Modifier |
 | PATCH | `/:id/status` | auteur, MODERATOR, ADMIN | Changer le statut `{ status }` |
-| DELETE | `/:id` | auteur, MODERATOR, ADMIN | Supprimer (et ses photos) |
+| DELETE | `/:id` | auteur, MODERATOR, ADMIN | Supprimer (et ses photos) ; publie `…deleted` |
 | POST | `/:id/media` | auteur, MODERATOR, ADMIN | Ajouter une photo : `multipart/form-data`, champ `photo` |
 | GET | `/:id/media/:mediaId` | public | L'image elle-même |
 | DELETE | `/:id/media/:mediaId` | auteur, MODERATOR, ADMIN | Supprimer une photo |
@@ -157,6 +160,7 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 |---|---|---|---|
 | `lost-item.created` | lost-item-service | matching-service | `{ id, category, description, location: { lat, lng }, date, userId }` |
 | `found-item.created` | found-item-service | matching-service | idem (**sans** `secretDetail`) |
+| `lost-item.deleted` / `found-item.deleted` | lost / found-item-service | matching-service | `{ id }` |
 | `match.created` | matching-service | notification-service | `{ matchId, lostItemId, foundItemId, category, score, lostUserId, foundUserId }` |
 | `verification.approved` | verification-service | matching-service, notification-service | `{ requestId, matchId, lostItemId, foundItemId, requesterId }` |
 | `verification.rejected` | verification-service | notification-service | idem + `reason` |
@@ -166,7 +170,7 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 
 | File | Clés |
 |---|---|
-| `matching-service.items` | `lost-item.created`, `found-item.created`, `verification.approved`, `verification.returned` |
+| `matching-service.items` | `lost-item.created`, `found-item.created`, `lost-item.deleted`, `found-item.deleted`, `verification.approved`, `verification.returned` |
 | `lost-item-service.events` | `verification.returned` |
 | `found-item-service.events` | `verification.returned` |
 | `notification-service.events` | `match.created`, `verification.approved`, `verification.rejected` |
@@ -176,6 +180,7 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 | Événement | Effet |
 |---|---|
 | `lost-item.created` / `found-item.created` | matching-service crée les correspondances `PROPOSÉ` (score ≥ 50), puis publie `match.created` |
+| `lost-item.deleted` / `found-item.deleted` | matching-service supprime sa copie de l'annonce et rejette ses propositions `PROPOSÉ` |
 | `match.created` | une notification « Correspondance trouvée » à l'auteur de l'objet perdu et à celui de l'objet retrouvé |
 | `verification.approved` | correspondance → `CONFIRMÉ` ; notification « Demande approuvée » au demandeur |
 | `verification.rejected` | notification « Demande refusée » (avec la raison) au demandeur |

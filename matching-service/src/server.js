@@ -4,7 +4,7 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const { register, deregister } = require('./config/consul');
 const rabbitmq = require('./config/rabbitmq');
-const { handleItemMessage } = require('./messaging/itemEvents');
+const { handleMessage } = require('./messaging/dispatch');
 
 const PORT = Number(process.env.PORT || 3004);
 
@@ -16,8 +16,8 @@ connectDB()
       console.log(`🖥️  Interface : http://localhost:${PORT}`);
       console.log(`📘 Swagger   : http://localhost:${PORT}/api-docs`);
       await register(PORT);
-      // Événements « objet perdu / retrouvé publié » : le service démarre même si RabbitMQ est éteint
-      await rabbitmq.start(handleItemMessage);
+      // Événements des autres services (objets publiés, supprimés…) : le service démarre même si RabbitMQ est éteint
+      await rabbitmq.start(handleMessage);
     });
 
     // Arrêt propre (Ctrl+C ou docker compose down)

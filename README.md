@@ -6,7 +6,7 @@ Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker
 | Membre | Microservice | Branche |
 |---|---|---|
 | Adem Nekaies | User Service | `integration` |
-| Feres Ajili | Lost Item Service | |
+| Feres Ajili | Lost Item Service | `integration` |
 | Aymen Manai | Found Item Service | |
 | Dhia Mnajja | Matching Service | `matching-service` |
 | Yassine Ghali | Vérification Service | |
@@ -83,7 +83,8 @@ Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/READM
 Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
 (aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
 instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
-(token même pour lire) → `user-service` ; `/api/matches`, `/api/feedbacks`, `/api/posts` → `matching-service`.
+(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/matches`, `/api/feedbacks`,
+`/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
 publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) : modifier, changer
@@ -172,7 +173,16 @@ Tests (via la gateway) : `npx newman run user-service/postman/WinL9it-User-Servi
 
 ## Lost Item Service — Feres Ajili
 
-> _À compléter par Feres : dossier, branche, port, base, entités (CRUD + métier), commandes pour lancer et tester._
+Dossier : [`lost-item-service/`](lost-item-service/) · Port : **3002** · Base : `winl9it_lost_db` · Détails : [lost-item-service/README.md](lost-item-service/README.md)
+
+Rôle : les annonces d'objets perdus et leurs photos ; chaque nouvelle annonce part au Matching Service par RabbitMQ.
+
+| Entité | CRUD | Métier |
+|---|---|---|
+| **LostItem** | `/api/lost-items` (lecture publique) | Recherche `q`, filtres (catégorie, statut, auteur, dates), tri, pagination · `/mine` · statut `OUVERTE` ⇄ `ARCHIVÉE`, → `FERMÉE` · modifier : auteur, MODERATOR, ADMIN · publie `lost-item.created` / `lost-item.deleted` (boîte d'envoi : rien n'est perdu si RabbitMQ est éteint) · `verification.returned` ferme l'annonce |
+| **LostItemMedia** | `/api/lost-items/:id/media` | JPEG / PNG vérifiés dans le contenu, 2 Mo (`413`), 5 par annonce, autre type `415` |
+
+Tests (via la gateway, depuis la racine) : `npx newman run lost-item-service/postman/WinL9it-Lost-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **126 assertions**.
 
 ---
 

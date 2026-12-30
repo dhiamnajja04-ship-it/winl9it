@@ -239,6 +239,12 @@ channel.publish('winl9it.events', 'lost-item.created', Buffer.from(JSON.stringif
 await channel.waitForConfirms(); // RabbitMQ a bien reçu le message
 ```
 
+### Annonce supprimée (`lost-item.deleted` / `found-item.deleted`)
+
+Message `{ id }` : la copie de l'annonce est supprimée (elle ne sera plus comparée) et ses propositions `PROPOSÉ`
+sont rejetées (« Rejet automatique : annonce supprimée ») ; une correspondance confirmée ou restituée ne change pas.
+L'aiguillage clé → traitement est dans [src/messaging/dispatch.js](src/messaging/dispatch.js).
+
 ### Ce que fait le Matching Service
 
 | Règle | Comment |

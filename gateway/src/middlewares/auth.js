@@ -12,6 +12,7 @@ function unauthorized(res, message) {
  * Authentification JWT (HS256), selon l'accès de la route (routes.js) :
  *  - 'public'  : aucun token (inscription, connexion) ;
  *  - 'read'    : lecture (GET) publique, écriture (POST, PUT, PATCH, DELETE) avec un token valide ;
+ *                une lecture AVEC un token le fait vérifier, et l'utilisateur est transmis (ex. « mes annonces ») ;
  *  - 'private' : token valide obligatoire, même pour lire (utilisateurs, demandes, notifications).
  * Sans token valide : 401. Les en-têtes d'identité envoyés par le client sont toujours supprimés :
  * seule la gateway les écrit, à partir du token vérifié. Un client ne peut donc pas se faire passer pour un autre.
@@ -20,7 +21,8 @@ const authenticate = (access = 'read') => (req, res, next) => {
   delete req.headers['x-user-id'];
   delete req.headers['x-user-role'];
   if (access === 'public' || req.method === 'OPTIONS') return next();
-  if (access === 'read' && PUBLIC_METHODS.includes(req.method)) return next();
+  // Lecture publique sans token : anonyme
+  if (access === 'read' && PUBLIC_METHODS.includes(req.method) && !req.get('Authorization')) return next();
 
   const [scheme, token] = (req.get('Authorization') || '').split(' ');
   if (!/^Bearer$/i.test(scheme) || !token) {

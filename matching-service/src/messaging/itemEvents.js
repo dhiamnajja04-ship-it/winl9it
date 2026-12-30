@@ -3,6 +3,7 @@ const Match = require('../models/Match');
 const { computeCriteria, validateItem } = require('../utils/similarity');
 const { computeScore } = require('../utils/scoring');
 const { isTaken } = require('../utils/exclusivity');
+const { archivePostsOfMatches } = require('../utils/postSync');
 
 /**
  * Traitement des messages « objet perdu publié » et « objet retrouvé publié » (RabbitMQ) :
@@ -29,17 +30,21 @@ const THRESHOLD = readThreshold();
 /** Message impossible à traiter (il ira dans la file d'erreurs, sans bloquer les autres) */
 class InvalidMessage extends Error {}
 
+/** Contenu JSON d'un message, ou InvalidMessage */
+function parseJson(content) {
+  try {
+    return JSON.parse(content.toString('utf8'));
+  } catch (err) {
+    throw new InvalidMessage('JSON invalide');
+  }
+}
+
 /** Lit et vérifie un message ; renvoie { type, item } ou lève InvalidMessage */
 function parseMessage(routingKey, content) {
   const type = TYPES[routingKey];
   if (!type) throw new InvalidMessage(`clé de routage inconnue : ${routingKey}`);
 
-  let data;
-  try {
-    data = JSON.parse(content.toString('utf8'));
-  } catch (err) {
-    throw new InvalidMessage('JSON invalide');
-  }
+  const data = parseJson(content);
   const errors = validateItem(data, 'message');
   if (data && typeof data === 'object') {
     if (data.id && typeof data.id !== 'string') errors.push('message.id doit être un texte');
@@ -110,4 +115,24 @@ async function handleItemMessage(routingKey, content) {
   return summary;
 }
 
-module.exports = { handleItemMessage, parseMessage, InvalidMessage, TYPES, THRESHOLD };
+/**
+ * lost-item.deleted / found-item.deleted : l'annonce n'existe plus. Sa copie est supprimée (elle ne sera plus
+ * comparée) et ses propositions sont rejetées ; une correspondance déjà confirmée ou restituée ne change pas.
+ * Reçu deux fois : la 2e fois, il n'y a plus rien à faire.
+ */
+async function handleItemDeleted(routingKey, content) {
+  const type = routingKey.startsWith('lost-item') ? 'LOST' : 'FOUND';
+  const data = parseJson(content);
+  if (!data || typeof data.id !== 'string' || !data.id.trim()) throw new InvalidMessage('message.id est obligatoire (texte)');
+
+  const { deletedCount } = await Item.deleteOne({ type, itemId: data.id });
+  const proposals = await Match.find({ [type === 'LOST' ? 'lostItemId' : 'foundItemId']: data.id, status: 'PROPOSÉ' });
+  for (const match of proposals) {
+    match.setStatus('REJETÉ', 'Rejet automatique : annonce supprimée');
+    await match.save();
+  }
+  if (proposals.length) await archivePostsOfMatches(proposals.map((m) => m._id), 'Annonce supprimée');
+  return `${data.id} : copie ${deletedCount ? 'supprimée' : 'déjà absente'}, ${proposals.length} proposition(s) rejetée(s)`;
+}
+
+module.exports = { handleItemMessage, handleItemDeleted, parseMessage, InvalidMessage, TYPES, THRESHOLD };

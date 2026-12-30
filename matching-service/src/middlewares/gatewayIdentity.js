@@ -14,7 +14,8 @@ module.exports = function gatewayIdentity(req, res, next) {
     for (const field of FIELDS) {
       // On remplace seulement un champ envoyé : un champ absent reste absent (règles 400 inchangées)
       if (req.body && typeof req.body === 'object' && field in req.body) req.body[field] = userId;
-      if (field in req.query) req.query[field] = userId; // ex. DELETE …/comments/:id?authorId=
+      // ex. DELETE …/comments/:id?authorId= ; pas en GET : ?userId= y est un filtre de recherche, pas une identité
+      if (req.method !== 'GET' && field in req.query) req.query[field] = userId;
     }
   }
   next();
