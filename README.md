@@ -1,229 +1,249 @@
 # WinL9it
 
-Plateforme intelligente pour les objets perdus et retrouvés — projet ESPRIT.
-Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker · Swagger.
+Plateforme pour les **objets perdus et retrouvés** — projet ESPRIT.
+Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Consul · Docker · Swagger · Postman.
 
-| Membre | Microservice | Branche |
-|---|---|---|
-| Adem Nekaies | User Service | `integration` |
-| Feres Ajili | Lost Item Service | `integration` |
-| Aymen Manai | Found Item Service | `integration` |
-| Dhia Mnajja | Matching Service | `matching-service` |
-| Yassine Ghali | Vérification Service | `integration` |
+Vous avez perdu un objet ? Vous en avez trouvé un ? Publiez une annonce : WinL9it compare automatiquement les objets
+perdus et retrouvés, prévient les deux personnes, puis un modérateur vérifie le vrai propriétaire (grâce à un
+**détail secret** que seul celui-ci connaît) avant la restitution.
 
-## Organisation du dépôt
+## Équipe et services
 
-- Chaque membre travaille **dans son propre dossier** (ex. `matching-service/`) et sur **sa propre branche**.
-- `main` contient la version commune : on y fusionne une branche quand le service est terminé et testé.
-- Ne jamais modifier le dossier d'un autre membre, ne jamais faire `git push --force`.
-- Chaque service a son propre `README.md`, sa propre base MongoDB et son propre port.
-- Ne pas committer `node_modules/` ni `.env` (déjà dans `.gitignore`) : fournir un `.env.example`.
+| Membre | Service | Dossier | Port | Base MongoDB | Entités | Fiche de révision |
+|---|---|---|---|---|---|---|
+| Adem Nekaies | User Service | [`user-service/`](user-service/) | 3001 | `winl9it_user_db` | User, Role | [adem](docs/fiches/adem-user-service.md) |
+| Feres Ajili | Lost Item Service | [`lost-item-service/`](lost-item-service/) | 3002 | `winl9it_lost_db` | LostItem, LostItemMedia | [feres](docs/fiches/feres-lost-item-service.md) |
+| Aymen Manai | Found Item Service | [`found-item-service/`](found-item-service/) | 3003 | `winl9it_found_db` | FoundItem, FoundItemMedia | [aymen](docs/fiches/aymen-found-item-service.md) |
+| Dhia Mnajja | Matching Service + API Gateway | [`matching-service/`](matching-service/), [`gateway/`](gateway/) | 3004, **3000** | `winl9it_matching_db` | Match, MatchFeedback, Post | [dhia](docs/fiches/dhia-matching-gateway.md) |
+| Yassine Ghali | Verification Service | [`verification-service/`](verification-service/) | 3005 | `winl9it_verification_db` | VerificationRequest, VerificationStatus | [yassine](docs/fiches/yassine-verification-service.md) |
+| (partagé) | Notification Service | [`notification-service/`](notification-service/) | 3006 | `winl9it_notification_db` | Notification | [commune](docs/fiches/commun-architecture.md) |
 
-## Prérequis communs
+Documents : [contrats entre services](docs/CONTRATS.md) (routes, champs, rôles, événements) ·
+[scénario de démo (5 min)](docs/DEMO.md) · [fiches de révision](docs/fiches/) · [tests](tests/README.md).
 
-- **Node.js 18+** et npm
-- **MongoDB** en local sur `localhost:27017` (service Windows « MongoDB »)
-- **Docker Desktop** pour la pile complète (Consul, MongoDB, RabbitMQ, services, gateway)
-- **Postman** (ou `npx newman`) pour les tests
+## Architecture
 
----
-
-## Matching Service — Dhia Mnajja
-
-Dossier : [`matching-service/`](matching-service/) · Branche : `matching-service` · Port : **3004**
-· Base : `winl9it_matching_db` · Détails complets : [matching-service/README.md](matching-service/README.md)
-
-Rôle : gérer les **correspondances** entre un objet perdu (Lost Item Service) et un objet
-retrouvé (Found Item Service). Les objets sont référencés par leur id (`lostItemId`,
-`foundItemId`) : le service ne lit pas les bases des autres.
-
-**Entités**
-
-| Entité | CRUD | Métier |
-|---|---|---|
-| **Match** | `/api/matches` (POST, GET, GET :id, PUT, DELETE) — liste avec recherche `q`, tri `sort`, pagination `page`/`limit` | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **matching automatique** (`POST /auto` : le serveur calcule les critères depuis les descriptions, la distance GPS et les dates) · cycle de vie `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` (`PATCH /:id/status`) · **historique des statuts** (`/:id/history`) · confirmer rejette les propositions concurrentes · suggestions par objet perdu · tableau de bord (`/stats`) |
-| **MatchFeedback** | `/api/feedbacks` (POST, GET, GET :id, PUT, DELETE) | 1 avis par utilisateur et par correspondance · rejet automatique si ≥ 3 avis et < 50 % positifs · fiabilité d'une correspondance (`/stats/:matchId`) · précision globale (`/stats`) |
-| **Post** | `/api/posts` (POST, GET, GET :id, PUT, DELETE) — filtres `matchId`, `status`, `tag`, recherche `q`, pagination | Publication d'une correspondance · cycle `BROUILLON → PUBLIÉ → ARCHIVÉ` (`PATCH /:id/publish`, `/:id/archive`) · publication réservée aux correspondances confirmées / restituées · j'aime (`POST /:id/like`), **commentaires** (`/:id/comments`) et vues · fil par popularité (`/feed`) · **génération automatique** depuis une correspondance (`POST /from-match/:matchId`) · statistiques (`/stats`) · archivage automatique si la correspondance est rejetée |
-
-**Lancer**
-
-```bash
-cd matching-service
-npm install
-copy .env.example .env     # PORT=3004, MONGO_URI=mongodb://localhost:27017/winl9it_matching_db
-npm run dev
+```
+   Navigateur (interface unique) · Postman
+                  │  http://localhost:3000 — seul port ouvert au réseau
+                  ▼
+   ┌──────────── API Gateway (3000) ────────────┐   « où est le service ? »
+   │ journal · 429 · JWT 401 · rôles 403 ·       │ ─────────────────────────► Consul (8500)
+   │ X-User-Id / X-User-Role                     │   instances saines
+   └─────────────────────┬───────────────────────┘
+                         │ HTTP, vers une instance saine
+      ┌────────┬─────────┼─────────┬─────────────┬──────────────┐
+      ▼        ▼         ▼         ▼             ▼              ▼
+    user    lost-item found-item matching   verification  notification
+    3001      3002      3003      3004         3005           3006
+      │        │         │         │             │              │
+      │   MongoDB « mongo » : une base par service (matching : son conteneur « mongo-matching »)
+      │        │         │         │             │              │
+      │        └─────────┴─── RabbitMQ « winl9it.events » ──────┘
+      │                   (annonces publiées, correspondances, décisions)
 ```
 
-| URL | Rôle |
+- **Une base par service** : aucun service ne lit la base d'un autre. Les objets sont référencés par leur id.
+- **Consul** : chaque service s'inscrit lui-même (check `/health` toutes les 10 s). La gateway, et le Verification
+  Service pour ses appels HTTP, demandent à Consul où se trouvent les instances **saines** : aucune adresse en dur.
+- **Synchrone (HTTP)** pour lire et vérifier ; **asynchrone (RabbitMQ)** pour prévenir les autres services.
+- **Boîte d'envoi (outbox)** : chaque message est d'abord enregistré en base, puis envoyé ; si RabbitMQ est éteint,
+  l'action réussit quand même et le message part à son retour. **Idempotence** : un message reçu deux fois n'a pas de
+  double effet.
+
+| Événement | Publié par | Effet |
+|---|---|---|
+| `lost-item.created` / `found-item.created` | Lost / Found Item | le Matching Service compare et crée les correspondances `PROPOSÉ` (score ≥ 50) |
+| `lost-item.deleted` / `found-item.deleted` | Lost / Found Item | le Matching Service oublie l'annonce et rejette ses propositions |
+| `match.created` | Matching | notification « Correspondance trouvée » aux deux auteurs |
+| `verification.approved` | Verification | correspondance `CONFIRMÉ` ; notification « Demande approuvée » |
+| `verification.rejected` | Verification | notification « Demande refusée » (avec la raison) |
+| `verification.returned` | Verification | correspondance `RESTITUÉ` ; les deux annonces `FERMÉE` |
+
+## Démarrer (depuis zéro)
+
+**Prérequis** : [Docker Desktop](https://www.docker.com/products/docker-desktop/) lancé, [Node.js 18+](https://nodejs.org) et Git.
+
+```bash
+git clone https://github.com/dhiamnajja04-ship-it/winl9it.git
+cd winl9it
+
+# 1. Les deux fichiers de secrets (jamais commités)
+copy .env.example .env                    # puis RABBITMQ_PASS=<mot de passe>
+copy gateway\.env.example gateway\.env    # puis JWT_SECRET=<secret de 32 caractères ou plus>
+#    Pour générer un mot de passe ou un secret :
+#    node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
+#    (Linux / macOS / Git Bash : cp au lieu de copy)
+
+# 2. Toute la pile : Consul, 2 MongoDB, RabbitMQ, 6 services, gateway (premier lancement : quelques minutes)
+docker compose up -d --build
+docker compose ps                         # 11 conteneurs « running »
+
+# 3. Données de démonstration (comptes, annonces avec photos, correspondances, demandes)
+node demo/seed-demo.js                    # mot de passe des comptes affiché à la fin (et dans demo/comptes-demo.txt)
+```
+
+Puis ouvrir **http://localhost:3000** et se connecter avec un compte de démonstration (par exemple
+`amira@demo.winl9it.tn`, ou `moderatrice@demo.winl9it.tn` pour la modération).
+
+| Adresse | Rôle |
 |---|---|
-| http://localhost:3004 | Interface web (ajout, recherche par id, modification, suppression, matching automatique, liste paginée, historique, tableau de bord, avis, publications) |
-| http://localhost:3004/api-docs | Swagger |
-| http://localhost:3004/health | Health check |
+| http://localhost:3000 | **Interface unique** (connexion, annonces, correspondances, demandes, notifications, administration) |
+| http://localhost:3000/health | État de la gateway et nombre d'instances saines par service |
+| http://localhost:3000/docs/users/ (… `lost-items`, `found-items`, `matches`, `verifications`, `notifications`) | Swagger de chaque service |
+| http://localhost:8500 | Consul (depuis le PC seulement) |
+| http://localhost:15672 | RabbitMQ (depuis le PC seulement ; identifiants du `.env`) |
 
-**Tester** — collection et environnement dans `matching-service/postman/` (environnement « WinL9it - Local ») :
-
-```bash
-npx newman run postman/WinL9it-Matching-Service.postman_collection.json -e postman/WinL9it-Local.postman_environment.json
-```
-
-→ 107 requêtes, 172 assertions (CRUD + métier des 3 entités).
-
-L'interface a une barre latérale « Services » qui mène aux pages des autres membres : les adresses
-sont dans `matching-service/public/services.json` (User 3001, Lost Item 3002, Found Item 3003,
-Matching 3004, Vérification 3005). **Prévenez Dhia si votre service utilise un autre port.**
-
-**Pour les autres services** : le Matching Service attend les ids d'objets fournis par
-Lost Item Service et Found Item Service, et un `userId` du User Service pour les avis, les auteurs
-de publications et les j'aime.
-
-### API Gateway et pile Docker complète
-
-Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/README.md](gateway/README.md)
-
-Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
-(aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
-instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
-(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/verifications` et `/api/notifications` (token même pour lire) → `verification-service`, `notification-service` ; `/api/matches`, `/api/feedbacks`,
-`/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
-
-**Interface unique** : http://localhost:3000 — connexion, annonces et photos, correspondances, demandes et modération,
-notifications, administration selon le rôle ; documentation de chaque API sur `/docs/<service>/` (détails : [gateway/README.md](gateway/README.md#interface-unique-httplocalhost3000)).
-
-**Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
-publique, écriture avec token (`401` sinon) · rôles `USER` / `MODERATOR` / `ADMIN` (`403`) : modifier, changer
-le statut ou supprimer une correspondance est réservé à `MODERATOR` / `ADMIN` ; un avis ou une publication, à son
-auteur, `MODERATOR` ou `ADMIN` · la gateway transmet l'utilisateur du token aux services dans `X-User-Id` et
-`X-User-Role` · interface unique sur http://localhost:3000 (connexion par email et mot de passe).
+**Seul le port 3000 est ouvert au réseau.** Consul (8500), les deux MongoDB (27020, 27021) et RabbitMQ (5672, 15672)
+sont réservés au PC (`127.0.0.1`) ; les services n'ont aucun port publié : on ne peut pas contourner la gateway.
 
 ```bash
-copy .env.example .env                            # identifiants RabbitMQ : remplir RABBITMQ_PASS (sinon refus de démarrer)
-copy gateway\.env.example gateway\.env            # puis remplir JWT_SECRET (sans secret, la gateway ne démarre pas)
-docker compose up -d --build                      # à la racine : Consul + MongoDB + RabbitMQ + matching-service + gateway
-docker compose up -d --scale matching-service=2   # deux instances
+docker compose up -d --scale matching-service=2   # deux instances : la gateway répartit, RabbitMQ partage la file
+docker compose logs -f gateway                    # une ligne de journal par requête
+docker compose stop                               # arrêt, données conservées (jamais « down -v »)
 ```
 
-Seul le port **3000** (gateway) est ouvert au réseau. MongoDB (27020), Consul (8500) et RabbitMQ (5672, 15672)
-sont réservés au PC (`127.0.0.1`) : MongoDB n'a pas de mot de passe et Consul pas d'ACL. Les conteneurs
-redémarrent seuls s'ils s'arrêtent (`restart: unless-stopped`), sauf après un `docker compose stop`.
+**Premier ADMIN** (sans le script de démo) : `docker compose exec user-service npm run create-admin -- <email> <motDePasse> "Nom"`.
+Une inscription crée toujours un `USER`.
 
-**Pour brancher votre service sur la gateway** : inscrivez-le dans Consul (nom du service + check
-`/health`), puis donnez à Dhia le préfixe d'URL et le nom Consul à ajouter dans `gateway/src/routes.js`.
-Derrière la gateway, lisez l'utilisateur dans les en-têtes `X-User-Id` et `X-User-Role` (jamais dans le corps).
+**Un service seul, sans Docker** (développement) : dans son dossier, `npm install`, `copy .env.example .env` (le
+remplir), `npm run dev` ; Consul et RabbitMQ doivent tourner (par exemple ceux de la pile Docker).
 
-**User Service (Adem)** : les tokens doivent être signés en **HS256** avec le même `JWT_SECRET` que la
-gateway, contenu `{ sub: <id utilisateur>, role: "USER" | "MODERATOR" | "ADMIN", exp: <date d'expiration> }`.
-En attendant : `npm run token` dans `gateway/` crée un token de test par rôle.
+## Tests
 
-### RabbitMQ — messages « objet publié » (pour Feres et Aymen)
+Toutes les collections Postman passent **par la gateway** (comme l'interface) ; elles créent leurs propres données de
+test et les suppriment à la fin. Détails et commandes : [tests/README.md](tests/README.md).
 
-Quand un objet perdu ou retrouvé est publié, votre service envoie un message ; le Matching Service garde une
-copie minimale de l'objet et crée tout seul les correspondances `PROPOSÉ` (score ≥ 50).
-Interface web de RabbitMQ : http://localhost:15672 (identifiants `RABBITMQ_USER` / `RABBITMQ_PASS` du `.env`).
+```bash
+cd gateway && npm run token -- --postman && cd ..   # tokens de test (2 h)
+cd tests && npm install && npm run all              # toutes les collections, tableau des résultats
+npm run interface                                   # le parcours complet dans Microsoft Edge
+```
 
-| | |
+| Test | Assertions |
 |---|---|
-| Exchange | `winl9it.events`, type **topic**, **durable** |
-| Clé de routage | **Lost Item Service (Feres)** : `lost-item.created` · **Found Item Service (Aymen)** : `found-item.created` |
-| Message | JSON, persistant (`persistent: true`) |
-
-```json
-{ "id": "LOST-42", "category": "Électronique", "description": "iPhone 14 noir avec coque rouge",
-  "location": { "lat": 36.8992, "lng": 10.1894 }, "date": "2026-12-20", "userId": "USER-001" }
-```
-
-`category` : `Accessoires`, `Clés`, `Électronique`, `Documents`, `Vêtements`, `Portefeuille` ou `Autre` ·
-`date` au format ISO · `userId` = auteur de l'annonce. Un message invalide est mis de côté dans la file
-`matching-service.items.errors` avec la raison. Règles de chaque champ et code d'envoi (Node.js) :
-[matching-service/README.md → RabbitMQ](matching-service/README.md#rabbitmq--correspondances-automatiques).
-En attendant vos services : `npm run simulate` dans `matching-service/`.
-
-### Limites connues
-
-Points relevés à la revue de code et non corrigés pour la remise :
-
-| Limite | Où | Piste |
-|---|---|---|
-| Deux confirmations envoyées **au même instant** sur deux propositions du même objet peuvent toutes deux réussir (le contrôle d'exclusivité et l'enregistrement ne sont pas atomiques) | `matching-service/src/controllers/match.controller.js` (`checkStatusChange`) | index unique partiel ou transaction MongoDB |
-| 2 vulnérabilités **critiques** signalées par `npm audit` dans le driver `mongodb` (mongoose 8) ; le projet n'utilise ni `mongodb+srv://` ni OIDC | `matching-service/package.json` | passer à mongoose 9 (version majeure) et relancer tous les tests |
-| Sous Docker Desktop, toutes les requêtes arrivent avec la même IP (`172.18.0.1`) : la « limite par IP » est en pratique commune à tous les clients | `gateway/src/middlewares/rateLimit.js` | limiter par utilisateur du token ; `trust proxy` derrière un proxy connu |
-| JWT sans durée de vie maximale ni émetteur (`iss`) vérifié : un token valable 100 ans est accepté | `gateway/src/middlewares/auth.js` | refuser `exp` à plus de 12 h, vérifier `iss` (à convenir avec Adem) |
-| Les en-têtes `X-User-*` du client ne sont supprimés que sur les routes `/api/...` (sans effet aujourd'hui : l'interface ne sert que des fichiers statiques) | `gateway/src/app.js` | les supprimer pour toutes les requêtes |
-| Informations internes visibles : `X-Powered-By: Express`, `X-Instance` (hostname du conteneur), message d'erreur Consul renvoyé au client | `gateway/src/app.js`, `matching-service/src/app.js` | `app.disable('x-powered-by')`, messages génériques |
-| Les conteneurs tournent en `root` | les deux `Dockerfile` | `USER node` avant `CMD` |
-| Quelques exports jamais utilisés (`tokenize`, `WEIGHTS`, `parseMessage`, `ROLES`…) | `utils/`, `messaging/`, `auth.js` | les retirer, ou les garder pour de futurs tests unitaires |
-| L'ancien mot de passe RabbitMQ (`winl9it`) reste dans l'**historique** Git : il a été changé, il ne fonctionne plus | historique Git | aucun (pas de réécriture de l'historique) |
-| Après un `docker kill`, Docker relance l'instance (`restart: unless-stopped`) : les 502 durent jusqu'à ce que Consul la revoie saine | `docker-compose.yml` | — |
-| `npm run dev` pendant que la pile Docker tourne : l'instance locale se branche sur la même file RabbitMQ et traite des messages avec la base locale | `matching-service/.env` | arrêter la pile Docker, ou mettre `RABBITMQ_URL=amqp://localhost:5699` dans `.env` |
-
-### Notification Service (partagé)
-
-Dossier : [`notification-service/`](notification-service/) · Port : **3006** · Base : `winl9it_notification_db` · Détails : [notification-service/README.md](notification-service/README.md)
-
-Notifications créées **uniquement** à partir des événements RabbitMQ : `match.created` (« Correspondance trouvée », aux deux
-auteurs), `verification.approved` / `verification.rejected` (au demandeur). Chacun ne voit que les siennes (même un ADMIN),
-lues / non lues, pas d'e-mail ; un message reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).
-Le Matching Service publie `match.created` par une boîte d'envoi, comme les autres services.
-Tests (via la gateway) : `npx newman run notification-service/postman/WinL9it-Notification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **75 assertions**.
-
----
+| User Service | 153 |
+| Lost Item Service | 126 |
+| Found Item Service | 143 |
+| Verification Service | 115 |
+| Notification Service | 75 |
+| Matching Service (via 3000, et sur 3004 seul) | 172 |
+| Corrections de la revue de code (via 3000, et sur 3004 seul) | 58 |
+| Sécurité de la gateway (dossiers 1 à 5) · 429 · 503 | 82 · 3 · 4 |
+| **Parcours complet** (inscription → restitution) | 58 |
+| Interface dans Edge | 24 vérifications |
 
 ## User Service — Adem Nekaies
 
-Dossier : [`user-service/`](user-service/) · Port : **3001** · Base : `winl9it_user_db` · Détails : [user-service/README.md](user-service/README.md)
+Port **3001** · Base `winl9it_user_db` · Détails : [user-service/README.md](user-service/README.md)
 
-Rôle : inscription, connexion, profil ; l'ADMIN gère les utilisateurs et les rôles. Le service **signe les tokens JWT**
+Inscription, connexion, profil ; l'ADMIN gère les utilisateurs et les rôles. Le service **signe les tokens JWT**
 (HS256, `{ sub, role, exp }`, 2 h) avec le même `JWT_SECRET` que la gateway.
 
 | Entité | CRUD | Métier |
 |---|---|---|
-| **User** | `/api/users` (ADMIN) · `/api/users/me` (profil) | Mot de passe haché (bcrypt), jamais renvoyé · inscription = toujours `USER` · compte désactivé → `403` · un ADMIN ne peut ni se supprimer ni changer son propre rôle |
+| **User** | `/api/users` (ADMIN) · `/api/users/me` (profil) · `/api/auth/register`, `/api/auth/login` (publics) | Mot de passe haché (bcrypt), jamais renvoyé · inscription = toujours `USER` · compte désactivé → `403` · un ADMIN ne peut ni se supprimer, ni se désactiver, ni changer son propre rôle |
 | **Role** | `/api/roles` (lecture : connecté ; écriture : ADMIN) | Niveau `USER` / `MODERATOR` / `ADMIN` (c'est lui qui va dans le token) · rôles système protégés · rôle utilisé non supprimable |
-
-Premier ADMIN : `docker compose exec user-service npm run create-admin -- <email> <motDePasse> "Nom"`.
-Tests (via la gateway) : `npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **153 assertions**.
-
----
 
 ## Lost Item Service — Feres Ajili
 
-Dossier : [`lost-item-service/`](lost-item-service/) · Port : **3002** · Base : `winl9it_lost_db` · Détails : [lost-item-service/README.md](lost-item-service/README.md)
+Port **3002** · Base `winl9it_lost_db` · Détails : [lost-item-service/README.md](lost-item-service/README.md)
 
-Rôle : les annonces d'objets perdus et leurs photos ; chaque nouvelle annonce part au Matching Service par RabbitMQ.
+Les annonces d'objets perdus et leurs photos ; chaque nouvelle annonce part au Matching Service par RabbitMQ.
 
 | Entité | CRUD | Métier |
 |---|---|---|
-| **LostItem** | `/api/lost-items` (lecture publique) | Recherche `q`, filtres (catégorie, statut, auteur, dates), tri, pagination · `/mine` · statut `OUVERTE` ⇄ `ARCHIVÉE`, → `FERMÉE` · modifier : auteur, MODERATOR, ADMIN · publie `lost-item.created` / `lost-item.deleted` (boîte d'envoi : rien n'est perdu si RabbitMQ est éteint) · `verification.returned` ferme l'annonce |
+| **LostItem** | `/api/lost-items` (lecture publique) | Recherche `q`, filtres (catégorie, statut, auteur, dates), tri, pagination · `/mine` · statut `OUVERTE` ⇄ `ARCHIVÉE`, → `FERMÉE` · modifier : auteur, MODERATOR, ADMIN · publie `lost-item.created` / `lost-item.deleted` (boîte d'envoi) · `verification.returned` ferme l'annonce |
 | **LostItemMedia** | `/api/lost-items/:id/media` | JPEG / PNG vérifiés dans le contenu, 2 Mo (`413`), 5 par annonce, autre type `415` |
-
-Tests (via la gateway, depuis la racine) : `npx newman run lost-item-service/postman/WinL9it-Lost-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **126 assertions**.
-
----
 
 ## Found Item Service — Aymen Manai
 
-Dossier : [`found-item-service/`](found-item-service/) · Port : **3003** · Base : `winl9it_found_db` · Détails : [found-item-service/README.md](found-item-service/README.md)
+Port **3003** · Base `winl9it_found_db` · Détails : [found-item-service/README.md](found-item-service/README.md)
 
-Rôle : les annonces d'objets retrouvés, leurs photos et leur **détail secret** ; même API que le Lost Item Service.
+Les annonces d'objets retrouvés, leurs photos et leur **détail secret** ; même API que le Lost Item Service.
 
 | Entité | CRUD | Métier |
 |---|---|---|
 | **FoundItem** | `/api/found-items` (lecture publique) | Comme LostItem + `secretDetail` obligatoire : visible seulement par l'auteur, MODERATOR, ADMIN ; jamais dans les listes, la recherche ni l'événement · publie `found-item.created` / `found-item.deleted` · `verification.returned` ferme l'annonce |
 | **FoundItemMedia** | `/api/found-items/:id/media` | JPEG / PNG, 2 Mo, 5 par annonce |
 
-Tests (via la gateway, depuis la racine) : `npx newman run found-item-service/postman/WinL9it-Found-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **143 assertions**.
+## Matching Service — Dhia Mnajja
 
----
+Port **3004** · Base `winl9it_matching_db` (conteneur `mongo-matching`) · Détails : [matching-service/README.md](matching-service/README.md)
 
-## Vérification Service — Yassine Ghali
-
-Dossier : [`verification-service/`](verification-service/) · Port : **3005** · Base : `winl9it_verification_db` · Détails : [verification-service/README.md](verification-service/README.md)
-
-Rôle : rendre l'objet à la bonne personne. Le propriétaire demande la restitution avec une preuve ; un MODERATOR ou un
-ADMIN la compare au détail secret, puis approuve ou refuse ; la décision part par RabbitMQ.
+Les **correspondances** entre un objet perdu et un objet retrouvé, calculées automatiquement à chaque annonce reçue.
 
 | Entité | CRUD | Métier |
 |---|---|---|
-| **VerificationRequest** | `/api/verifications` (token même pour lire) | Demandeur = auteur de l'objet perdu (vérifié en appelant matching et lost-item, adresses Consul) · une seule demande active par correspondance (index unique partiel) · `EN_ATTENTE` → `APPROUVÉE` / `REFUSÉE` → `RESTITUÉE` · jamais sa propre demande · publie `verification.approved` (→ `CONFIRMÉ`), `.rejected`, `.returned` (→ `RESTITUÉ`, annonces `FERMÉE`) |
+| **Match** | `/api/matches` — recherche `q`, tri, pagination | Score sur 4 critères (catégorie 30 %, description 30 %, lieu 20 %, date 20 %) · **correspondances automatiques** (RabbitMQ, seuil 50) et `POST /auto` · cycle `PROPOSÉ → CONFIRMÉ → RESTITUÉ` / `REJETÉ` · historique · un objet dans une seule correspondance confirmée (les concurrentes sont rejetées) · publie `match.created` · reçoit `verification.approved` / `.returned` |
+| **MatchFeedback** | `/api/feedbacks` | 1 avis par utilisateur et par correspondance · rejet automatique si ≥ 3 avis et < 50 % positifs · fiabilité, précision globale |
+| **Post** | `/api/posts` | Publication d'une correspondance confirmée · `BROUILLON → PUBLIÉ → ARCHIVÉ` · j'aime, commentaires, vues, fil par popularité |
+
+Son interface d'origine reste disponible quand il est lancé seul (http://localhost:3004 : `docker compose -f
+matching-service/docker-compose.yml up -d`, pile principale arrêtée). `npm run simulate` publie des annonces de test.
+
+## Verification Service — Yassine Ghali
+
+Port **3005** · Base `winl9it_verification_db` · Détails : [verification-service/README.md](verification-service/README.md)
+
+Rendre l'objet à la bonne personne : le propriétaire demande la restitution avec une preuve ; un MODERATOR ou un ADMIN
+la compare au détail secret, puis approuve ou refuse ; la décision part par RabbitMQ.
+
+| Entité | CRUD | Métier |
+|---|---|---|
+| **VerificationRequest** | `/api/verifications` (token même pour lire) | Demandeur = auteur de l'objet perdu (vérifié en appelant matching et lost-item, adresses Consul ; `503` s'ils sont indisponibles) · une seule demande active par correspondance (index unique partiel) · `EN_ATTENTE` → `APPROUVÉE` / `REFUSÉE` (raison) → `RESTITUÉE` · jamais sa propre demande · deux décisions simultanées : une seule passe |
 | **VerificationStatus** | `/api/verifications/:id/history` | Historique : qui, quand, pourquoi |
 
-Tests (via la gateway) : `npx newman run verification-service/postman/WinL9it-Verification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **115 assertions**.
+## Notification Service (partagé)
+
+Port **3006** · Base `winl9it_notification_db` · Détails : [notification-service/README.md](notification-service/README.md)
+
+Notifications créées **uniquement** à partir des événements RabbitMQ (`match.created`, `verification.approved`,
+`verification.rejected`). Chacun ne voit que les siennes (même un ADMIN), lues / non lues, pas d'e-mail ; un message
+reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).
+
+## API Gateway — Dhia Mnajja
+
+Port **3000** · Détails : [gateway/README.md](gateway/README.md)
+
+Point d'entrée unique et **interface unique**. Pour chaque requête : journal → limite par IP (`429`) → route connue
+(`404` sinon) → JWT selon l'accès de la route → rôle (`403`) → instance saine trouvée dans Consul (`503` sinon) →
+transmission (`502` si l'instance ne répond pas).
+
+| Accès | Routes |
+|---|---|
+| public | `/api/auth` (inscription, connexion) |
+| lecture publique, écriture avec token | `/api/lost-items`, `/api/found-items`, `/api/matches`, `/api/feedbacks`, `/api/posts` |
+| token obligatoire, même pour lire | `/api/users`, `/api/roles`, `/api/verifications`, `/api/notifications` |
+
+La gateway supprime les en-têtes `X-User-Id` / `X-User-Role` envoyés par le client et les écrit à partir du token
+vérifié : les services lisent l'utilisateur là, jamais dans le corps de la requête. L'en-tête `Authorization` n'est pas
+transmis. Décider d'une correspondance (`PUT`, `PATCH …/status`, `DELETE`) ou d'une demande (`PATCH …/status`) : `MODERATOR`, `ADMIN`.
+
+## Limites connues
+
+Points connus, non corrigés pour la remise :
+
+| Limite | Où | Piste |
+|---|---|---|
+| Deux confirmations **au même instant** sur deux propositions du même objet peuvent toutes deux réussir (contrôle d'exclusivité et enregistrement non atomiques) | `matching-service/src/utils/matchStatus.js` | index unique partiel, comme pour les demandes de restitution |
+| Écrire l'annonce puis le message de la boîte d'envoi : deux écritures, sans transaction (MongoDB seul, sans « replica set ») ; une panne exactement entre les deux perd l'événement | services avec une boîte d'envoi | transaction MongoDB (replica set) |
+| Avec plusieurs instances, un même message de la boîte d'envoi peut partir deux fois | `messaging/outbox.js` | sans conséquence : tous les consommateurs sont idempotents |
+| Modifier une annonce ne met pas à jour la copie gardée par le Matching Service (seules la création et la suppression sont publiées) | lost / found-item-service | publier `…updated` |
+| Supprimer un compte ne supprime pas ses annonces, demandes ni notifications | user-service | événement `user.deleted` |
+| 2 vulnérabilités **critiques** signalées par `npm audit` dans le driver `mongodb` (mongoose 8) ; le projet n'utilise ni `mongodb+srv://` ni OIDC | tous les services | passer à mongoose 9 et relancer tous les tests |
+| Sous Docker Desktop, toutes les requêtes arrivent avec la même IP (`172.18.0.1`) : la « limite par IP » est commune à tous les clients | `gateway/src/middlewares/rateLimit.js` | limiter par utilisateur du token |
+| JWT sans durée de vie maximale ni émetteur (`iss`) vérifié ; token gardé dans `sessionStorage` (lisible par un script de la page : l'interface échappe tout ce qu'elle affiche, mais il n'y a pas de CSP) | gateway, interface | `iss`, `exp` maximum, en-tête Content-Security-Policy |
+| Informations internes visibles : `X-Powered-By: Express`, `X-Instance`, message d'erreur Consul | services, gateway | `app.disable('x-powered-by')`, messages génériques |
+| Les conteneurs tournent en `root` ; MongoDB et Consul sans mot de passe (réservés au PC) | `Dockerfile`, `docker-compose.yml` | `USER node`, authentification MongoDB, ACL Consul |
+| Quelques exports jamais utilisés ; la fonction `publish` est présente dans le `config/rabbitmq.js` du Notification Service, qui ne publie rien (même fichier dans chaque service) | `utils/`, `config/` | les retirer |
+| L'ancien mot de passe RabbitMQ (`winl9it`) reste dans l'**historique** Git : il a été changé, il ne fonctionne plus | historique Git | — |
+| Après un `docker kill`, Docker relance l'instance : les 502 durent jusqu'à ce que Consul la revoie saine (10 s au plus) | `docker-compose.yml` | — |
+| Un service lancé avec `npm run dev` pendant que la pile Docker tourne rejoint la même file RabbitMQ et traite des messages avec sa base locale | `.env` de chaque service | arrêter la pile, ou mettre `RABBITMQ_URL=amqp://localhost:5699` |
+
+## Organisation du dépôt
+
+- Chaque service a **son dossier**, son `README.md`, sa base, son port, son `.env.example` et sa collection Postman.
+- Branche de travail commune : `integration` ; `main` reçoit la version finale par une pull request validée.
+- Ne jamais committer `node_modules/` ni `.env` (déjà dans `.gitignore`) ; ne jamais faire `git push --force`.
+- Les règles et l'avancement sont dans [CLAUDE.md](CLAUDE.md).

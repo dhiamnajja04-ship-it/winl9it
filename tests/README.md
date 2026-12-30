@@ -1,0 +1,63 @@
+# Tests de WinL9it
+
+Tous les tests passent **par la gateway** (http://localhost:3000), comme l'interface : la pile Docker doit tourner.
+Chaque collection crée ses propres comptes et annonces (adresses `@test.tn`) et les supprime à la fin.
+
+## Préparer (une fois)
+
+```bash
+docker compose up -d --build               # à la racine
+cd gateway && npm run token -- --postman   # tokens de test (USER, MODERATOR, ADMIN…), valables 2 h
+cd ../tests && npm install                 # newman et playwright-core
+```
+
+Les tokens de test sont signés avec le `JWT_SECRET` de `gateway/.env` : ils servent pour les rôles MODERATOR et ADMIN
+sans créer de compte. Les tests d'inscription et de connexion utilisent de vrais comptes du User Service.
+
+## Tout lancer
+
+```bash
+npm run all          # les 9 collections via http://localhost:3000, puis un tableau des résultats
+npm run interface    # le parcours complet dans Microsoft Edge (captures dans interface/captures/)
+```
+
+| Collection | Fichier | Assertions |
+|---|---|---|
+| User Service | `user-service/postman/` | 153 |
+| Lost Item Service | `lost-item-service/postman/` | 126 |
+| Found Item Service | `found-item-service/postman/` | 143 |
+| Verification Service | `verification-service/postman/` | 115 |
+| Notification Service | `notification-service/postman/` | 75 |
+| Matching Service | `matching-service/postman/WinL9it-Matching-Service…` | 172 |
+| Corrections de la revue de code | `matching-service/postman/…-Revue…` | 58 |
+| Sécurité de la gateway (dossiers 1 à 5) | `gateway/postman/` | 82 |
+| **Parcours complet** | [`parcours/`](parcours/) | 58 |
+| Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 24 vérifications |
+
+Une seule collection : `npx newman run <collection> -g gateway/postman/tokens.postman_globals.json` **depuis la racine**
+(les photos de test sont dans [`files/`](files/) : `photo.jpg`, `photo.png`, `faux.jpg` → 415, `trop-gros.jpg` → 413).
+
+## Le parcours complet
+
+[`parcours/WinL9it-Parcours.postman_collection.json`](parcours/WinL9it-Parcours.postman_collection.json) :
+inscription → connexion → objet perdu (+ photo) → objet retrouvé (+ photo, détail secret) → **correspondance
+automatique** → **notifications** aux deux personnes → demande de restitution → la modératrice compare la preuve au
+détail secret → **approbation** (correspondance `CONFIRMÉ`, notification) → **objet remis** (correspondance
+`RESTITUÉ`, les deux annonces `FERMÉE`) → historique. Les effets RabbitMQ sont attendus : la requête est répétée toutes
+les 0,4 s (20 s au plus) jusqu'au résultat.
+
+## Tests qui demandent de changer la configuration
+
+| Test | Comment |
+|---|---|
+| **429** (limite de requêtes) | mettre `RATE_LIMIT_MAX=5` dans `gateway/.env`, `docker compose up -d gateway`, puis `npx newman run gateway/postman/WinL9it-Gateway-Securite.postman_collection.json -g gateway/postman/tokens.postman_globals.json --folder "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas"` ; remettre 500 |
+| **503** (service arrêté) | `docker compose stop matching-service`, puis le dossier `"7. Service arrêté (503) — matching-service arrêté"` ; `docker compose start matching-service` |
+| **Matching Service seul (3004)** | dans `matching-service/`, avec le MongoDB local : `CONSUL_PORT=8599 RABBITMQ_URL=amqp://localhost:5699 npm start` (adresses volontairement injoignables : le service ne rejoint ni le registre ni la file RabbitMQ de la pile Docker), puis `npm run all:3004`, ou les deux collections Matching avec `-e matching-service/postman/WinL9it-Local.postman_environment.json` et sans tokens |
+
+## RabbitMQ
+
+`npm run simulate -- <scénario>` dans `matching-service/` publie des annonces de test (`match`, `faible`, `doublon`,
+`invalide`, `lot 10`) : voir [matching-service/README.md](../matching-service/README.md). Les collections Verification,
+Notification et Parcours vérifient les effets des événements de bout en bout (correspondance, notifications,
+`CONFIRMÉ`, `RESTITUÉ`, annonces fermées). Les messages invalides sont visibles dans les files `<service>.errors`
+(http://localhost:15672).

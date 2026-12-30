@@ -31,7 +31,12 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 - Gateway : un `GET` public envoyé **avec** un token le fait vérifier et transmet l'utilisateur (« mes annonces »,
   détail secret). matching-service : `gatewayIdentity` ne remplace plus `?userId=` en `GET` (filtre, pas identité).
 - Événements `lost-item.deleted` / `found-item.deleted` ajoutés : matching supprime la copie et rejette les `PROPOSÉ`.
-- Base matching polluée par les `SIM-*` des tests : à nettoyer en phase 7 APRÈS sauvegarde (mongodump).
+- Données de test nettoyées en phase 7 après sauvegarde vérifiée (`C:UsersdhiamDesktopwinl9it-sauvegardes`, mongodump).
+  Les 16 correspondances `DEMO-*` (seed du Matching Service) sont gardées. Le compte `ahmed@gmail.com` n'est PAS un compte
+  de test (inscription humaine par l'interface) : ne pas le supprimer.
+- Démo : `node demo/seed-demo.js [--reset]` (mot de passe dans `demo/comptes-demo.txt`, ignoré par Git) ; scénario `docs/DEMO.md`.
+- Ancienne interface du Matching Service : seulement sur 3004 (l'ancien test Edge `ui-test.js` n'a plus de sens sur 3000 ;
+  sa partie 3004 passe : `.outils/ui-test-3004.js`, 6/6).
 - Interface : chaque navigation a son propre conteneur ; `#app[data-nav]` + `aria-busy` indiquent la fin du chargement
   (le test attend dessus) ; une erreur non attrapée s'affiche dans un message.
 - Photos de test : `tests/files/` (photo.jpg, photo.png, faux.jpg, trop-gros.jpg).
@@ -49,10 +54,12 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 4 | verification-service (3005) — 115 assertions ; HTTP via Consul ; concurrence | ✅ |
 | 5 | notification-service (3006) — 75 assertions ; matching publie match.created (boîte d'envoi) | ✅ |
 | 6 | Interface unique (gateway/public) — test Edge 24/24 | ✅ |
-| 7 | Compose final, parcours complet, anciens tests, docs, clone propre, pull request | ⏳ prochaine étape |
+| 7 | Compose final, parcours complet (58), tous les tests (982 via 3000 ; 172 + 58 sur 3004 ; 429, 503 ; RabbitMQ 41 ; Edge 24), sauvegarde + nettoyage, démo, README, fiches | ✅ |
+| 7 bis | Clone propre en suivant le README, pull request `integration` → `main` (sans fusionner) | ⏳ prochaine étape |
 
 Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
+Tous les tests : `cd tests && npm install && npm run all` (9 collections, 982 assertions) puis `npm run interface` (Edge, 24).
 Tests à garder verts : User (153), Lost Item (126), Found Item (143), Verification (115), Notification (75), via 3000, depuis la racine ;
 collection Matching (172 assertions, sur 3004 et via 3000), sécurité gateway (dossiers 1–5 : 82 assertions, 429, 503),
 collection Revue (58 assertions), scénarios RabbitMQ (`npm run simulate` : match, faible, doublon, invalide).
@@ -65,12 +72,12 @@ Dossier `.outils/` (ignoré par `.git/info/exclude`, jamais commité) :
 `events-notification.js` (doublons, invalides, match.created gardé si RabbitMQ coupé), `build-notification.js`, `build-notification-swagger.js`,
 `events-verification.js` (concurrence, 503, RabbitMQ coupé, idempotence), `build-verification.js`, `build-verification-swagger.js`,
 `ui-integration.js` (parcours complet dans Edge : 24 vérifications ; playwright-core dans le scratchpad `ui-test/`),
+`build-parcours.js`, `make-demo-images.js`, `ui-test-3004.js`,
 `cleanup.js` (supprime les comptes `@test.tn` restés), `make-images.js`, `ui-test.js`, `swagger-test.js` (Edge, playwright-core).
 
 ## Reprendre ici : ce qui reste
 
-**Phase 7 — final** : compose complet (seul 3000 ouvert) ; test automatique du parcours complet (inscription →
-restitution) ; relancer tous les tests ci-dessus ; sauvegarde (mongodump) puis nettoyage des `SIM-*` ; données de démo ;
-README complet ; scénario de démo 5 min ; fiche de révision d'une page par membre (rôle, fichiers, 5 questions + réponses) ;
-clone propre dans un dossier temporaire en suivant le README (arrêter la pile avant, sans `-v`) ;
+**Phase 7 bis — reste à faire** : arrêter la pile principale (`docker compose stop`, jamais `-v`) ; cloner
+`integration` dans un dossier temporaire ; suivre UNIQUEMENT le README (avec `-p winl9it-propre` pour ne pas réutiliser
+les volumes de la pile principale) ; vérifier (parcours complet) ; arrêter le clone ; relancer la pile principale ;
 pull request `integration` → `main` avec résumé et résultats, **sans fusionner**.

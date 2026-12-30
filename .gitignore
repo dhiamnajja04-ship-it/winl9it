@@ -1,2 +1,6 @@
 node_modules/
 .env
+# Captures du test d interface
+tests/interface/captures/
+# Mots de passe des comptes de démonstration
+demo/comptes-demo.txt
