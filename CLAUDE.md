@@ -42,15 +42,14 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 1 | user-service (3001) + gateway : routes publiques / privées — 153 assertions | ✅ |
 | 2 | lost-item-service (3002) — 126 assertions ; boîte d'envoi ; lost-item.deleted | ✅ |
 | 3 | found-item-service (3003) — 143 assertions ; détail secret | ✅ |
-| 4 | verification-service (3005) | ⏳ prochaine étape |
-| 5 | notification-service (3006) | ⏳ |
+| 4 | verification-service (3005) — 115 assertions ; HTTP via Consul ; concurrence | ✅ |
+| 5 | notification-service (3006) | ⏳ prochaine étape |
 | 6 | Interface unique via la gateway | ⏳ |
 | 7 | Compose final, parcours complet, anciens tests, docs, clone propre, pull request | ⏳ |
 
-Dernier commit poussé : `cc9d643` (phase 3) sur `integration`. Pile Docker : consul, mongo, mongo-matching,
-rabbitmq, user, lost-item, found-item, matching, gateway.
+Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, matching, gateway.
 
-Tests à garder verts : User Service (153, via 3000) ; Lost Item (126) et Found Item (143), via 3000, depuis la racine ;
+Tests à garder verts : User (153), Lost Item (126), Found Item (143), Verification (115), via 3000, depuis la racine ;
 collection Matching (172 assertions, sur 3004 et via 3000), sécurité gateway (dossiers 1–5 : 82 assertions, 429, 503),
 collection Revue (58 assertions), scénarios RabbitMQ (`npm run simulate` : match, faible, doublon, invalide).
 
@@ -59,24 +58,14 @@ collection Revue (58 assertions), scénarios RabbitMQ (`npm run simulate` : matc
 Dossier `.outils/` (ignoré par `.git/info/exclude`, jamais commité) :
 `pm.js` (générateur de collections Postman), `build-user.js`, `build-items.js lost|found`, `build-item-swagger.js lost|found`,
 `lib.js` (appels gateway, publication RabbitMQ, files), `events-lost.js`, `events-found.js`, `events-deleted.js lost|found`,
+`events-verification.js` (concurrence, 503, RabbitMQ coupé, idempotence), `build-verification.js`, `build-verification-swagger.js`,
 `cleanup.js` (supprime les comptes `@test.tn` restés), `make-images.js`, `ui-test.js`, `swagger-test.js` (Edge, playwright-core).
 
 ## Reprendre ici : ce qui reste
 
-**Phase 4 — verification-service (Yassine, 3005)** : même structure que lost-item-service (copier `config/`,
-`messaging/outbox.js`, `OutboxMessage`, `identity.js`, `errorHandler.js`).
-- VerificationRequest `{ matchId, lostItemId, foundItemId, requesterId, proof, status, decidedBy, decisionComment }`,
-  VerificationStatus `{ requestId, from, to, by, comment }` (historique). Statuts : `EN_ATTENTE` → `APPROUVÉE` | `REFUSÉE`
-  (commentaire obligatoire) ; `APPROUVÉE` → `RESTITUÉE`.
-- À la création : appels HTTP (adresse trouvée par Consul) à matching-service `GET /api/matches/:id` (PROPOSÉ ou
-  CONFIRMÉ, lostItemId / foundItemId) et lost-item-service `GET /api/lost-items/:id` (le demandeur = son auteur).
-  Une seule demande active par correspondance.
-- Publie par la boîte d'envoi `verification.approved`, `verification.rejected`, `verification.returned`.
-- matching-service : ajouter dans `dispatch.js` `verification.approved` (→ CONFIRMÉ + rejet des concurrentes, rien si
-  déjà CONFIRMÉ) et `verification.returned` (→ RESTITUÉ, en passant par CONFIRMÉ si besoin ; rien si déjà RESTITUÉ).
-- Gateway : route `/api/verifications` en `private` + `requireRole('MODERATOR', 'ADMIN')` sur `PATCH /api/verifications/:id/status`.
-- matching-service doit aussi publier `match.created` `{ matchId, lostItemId, foundItemId, category, score, lostUserId,
-  foundUserId }` (userId lus dans les copies `Item`), pour la phase 5.
+**Phase 5 — matching publie `match.created`** `{ matchId, lostItemId, foundItemId, category, score, lostUserId, foundUserId }`
+(userId lus dans les copies `Item`) par une boîte d'envoi (copier `OutboxMessage` + `outbox.js`, ajouter `publish` et
+`onConnect` à `config/rabbitmq.js` de matching), à chaque création (RabbitMQ, POST, /auto) quand au moins un userId est connu.
 
 **Phase 5 — notification-service (3006)** : Notification `{ userId, type, title, message, link, read, readAt, key }`,
 index unique `{ userId, key }` (idempotence). File `notification-service.events` ← `match.created`,

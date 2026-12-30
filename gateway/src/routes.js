@@ -26,8 +26,10 @@ const ROUTES = [
   // Found Item Service — Aymen
   { prefix: '/api/found-items', service: 'found-item-service', access: 'read' },
 
-  // À décommenter quand chaque service sera prêt
-  // { prefix: '/api/verifications', service: 'verification-service', access: 'private' }, // Yassine — port 3005
+  // Verification Service — Yassine : token même pour lire
+  { prefix: '/api/verifications', service: 'verification-service', access: 'private' },
+
+  // À décommenter quand le service sera prêt
   // { prefix: '/api/notifications', service: 'notification-service', access: 'private' }, // port 3006
 ];
 

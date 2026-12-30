@@ -169,6 +169,28 @@ services:
     networks:
       - micro-net
 
+  # Verification Service — Yassine : demandes de restitution ; appelle matching et lost-item (HTTP + Consul)
+  verification-service:
+    build: ./verification-service
+    restart: unless-stopped
+    environment:
+      PORT: 3005
+      MONGO_URI: mongodb://mongo:27017/winl9it_verification_db
+      CONSUL_HOST: consul
+      CONSUL_PORT: 8500
+      SERVICE_ADDRESS: hostname
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env}
+      RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env}
+    stop_grace_period: 10s
+    depends_on:
+      mongo:
+        condition: service_healthy
+      consul:
+        condition: service_started
+    networks:
+      - micro-net
+
   gateway:
     build: ./gateway
     restart: unless-stopped

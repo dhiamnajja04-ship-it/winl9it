@@ -82,6 +82,8 @@ const moderation = requireRole('MODERATOR', 'ADMIN');
 app.put('/api/matches/:id', moderation);
 app.patch('/api/matches/:id/status', moderation);
 app.delete('/api/matches/:id', moderation);
+// Demandes de restitution : décider (approuver, refuser, objet remis) → modérateurs et administrateurs
+app.patch('/api/verifications/:id/status', moderation);
 
 // Pour chaque route : trouver une instance saine dans Consul, puis transmettre la requête
 for (const { prefix, service } of ROUTES) {

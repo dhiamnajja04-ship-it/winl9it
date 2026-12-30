@@ -9,7 +9,7 @@ Architecture microservices : Node.js · Express · MongoDB · RabbitMQ · Docker
 | Feres Ajili | Lost Item Service | `integration` |
 | Aymen Manai | Found Item Service | `integration` |
 | Dhia Mnajja | Matching Service | `matching-service` |
-| Yassine Ghali | Vérification Service | |
+| Yassine Ghali | Vérification Service | `integration` |
 
 ## Organisation du dépôt
 
@@ -83,7 +83,7 @@ Dossier : [`gateway/`](gateway/) · Port : **3000** · Détails : [gateway/READM
 Point d'entrée unique : la gateway demande à **Consul** les instances saines de chaque service
 (aucune adresse en dur) et répartit les requêtes entre elles. `404` route inconnue · `503` aucune
 instance saine · `502` instance injoignable. Routes actuelles : `/api/auth` (public), `/api/users`, `/api/roles`
-(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/matches`, `/api/feedbacks`,
+(token même pour lire) → `user-service` ; `/api/lost-items` → `lost-item-service` ; `/api/found-items` → `found-item-service` ; `/api/verifications` (token même pour lire) → `verification-service` ; `/api/matches`, `/api/feedbacks`,
 `/api/posts` → `matching-service`. Une lecture publique envoyée **avec** un token le fait vérifier et transmet l'utilisateur.
 
 **Sécurité** : une ligne de journal par requête · limite par IP (`429`) · JWT HS256 : lecture (`GET`)
@@ -203,4 +203,14 @@ Tests (via la gateway, depuis la racine) : `npx newman run found-item-service/po
 
 ## Vérification Service — Yassine Ghali
 
-> _À compléter par Yassine : dossier, branche, port, base, entités (CRUD + métier), commandes pour lancer et tester._
+Dossier : [`verification-service/`](verification-service/) · Port : **3005** · Base : `winl9it_verification_db` · Détails : [verification-service/README.md](verification-service/README.md)
+
+Rôle : rendre l'objet à la bonne personne. Le propriétaire demande la restitution avec une preuve ; un MODERATOR ou un
+ADMIN la compare au détail secret, puis approuve ou refuse ; la décision part par RabbitMQ.
+
+| Entité | CRUD | Métier |
+|---|---|---|
+| **VerificationRequest** | `/api/verifications` (token même pour lire) | Demandeur = auteur de l'objet perdu (vérifié en appelant matching et lost-item, adresses Consul) · une seule demande active par correspondance (index unique partiel) · `EN_ATTENTE` → `APPROUVÉE` / `REFUSÉE` → `RESTITUÉE` · jamais sa propre demande · publie `verification.approved` (→ `CONFIRMÉ`), `.rejected`, `.returned` (→ `RESTITUÉ`, annonces `FERMÉE`) |
+| **VerificationStatus** | `/api/verifications/:id/history` | Historique : qui, quand, pourquoi |
+
+Tests (via la gateway) : `npx newman run verification-service/postman/WinL9it-Verification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json` → **115 assertions**.

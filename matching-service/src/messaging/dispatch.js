@@ -1,4 +1,5 @@
 const { handleItemMessage, handleItemDeleted, InvalidMessage } = require('./itemEvents');
+const { handleVerificationApproved, handleVerificationReturned } = require('./verificationEvents');
 
 /**
  * Aiguillage des messages RabbitMQ reçus par le Matching Service : clé de routage → traitement.
@@ -9,6 +10,8 @@ const HANDLERS = {
   'found-item.created': handleItemMessage,
   'lost-item.deleted': handleItemDeleted,
   'found-item.deleted': handleItemDeleted,
+  'verification.approved': handleVerificationApproved,
+  'verification.returned': handleVerificationReturned,
 };
 
 const ROUTING_KEYS = Object.keys(HANDLERS);

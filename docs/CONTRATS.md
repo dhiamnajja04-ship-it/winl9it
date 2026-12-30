@@ -138,6 +138,8 @@ et reçoit `verification.approved` / `verification.returned`.
   `CONFIRMÉ`. Le service le vérifie en appelant matching-service et lost-item-service (HTTP, adresses trouvées par Consul).
 - Une seule demande active (`EN_ATTENTE` ou `APPROUVÉE`) par correspondance.
 - Statuts : `EN_ATTENTE` → `APPROUVÉE` | `REFUSÉE` (commentaire obligatoire) ; `APPROUVÉE` → `RESTITUÉE` (objet remis).
+- Un modérateur ne décide jamais de **sa propre** demande (`403`). Deux décisions au même instant : une seule passe (`409`).
+- Service appelé indisponible (matching, lost-item) → `503`.
 
 ### notification-service (partagé)
 

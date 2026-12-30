@@ -3,7 +3,8 @@ const MatchFeedback = require('../models/MatchFeedback');
 const Post = require('../models/Post');
 const { archivePostsOfMatches } = require('../utils/postSync');
 const { computeScore, scoreLevel } = require('../utils/scoring');
-const { TRANSITIONS, STATUSES, canTransition } = require('../utils/workflow');
+const { STATUSES } = require('../utils/workflow');
+const { checkStatusChange, rejectConcurrentMatches } = require('../utils/matchStatus');
 const { computeCriteria, validateItem } = require('../utils/similarity');
 const { isTaken, TAKEN_MESSAGE } = require('../utils/exclusivity');
 
@@ -11,49 +12,6 @@ const { isTaken, TAKEN_MESSAGE } = require('../utils/exclusivity');
 const ALLOWED = ['lostItemId', 'foundItemId', 'category', 'criteria', 'status', 'notes'];
 const pick = (body) =>
   Object.fromEntries(Object.entries(body || {}).filter(([k]) => ALLOWED.includes(k)));
-
-/**
- * Règles métier d'un changement de statut.
- * Renvoie un message d'erreur (409) si le changement est interdit, sinon null.
- */
-async function checkStatusChange(match, newStatus) {
-  if (!canTransition(match.status, newStatus)) {
-    const allowed = TRANSITIONS[match.status];
-    return `Transition interdite : ${match.status} → ${newStatus}` +
-      (allowed.length ? ` (autorisé : ${allowed.join(', ')})` : ` (${match.status} est un état final)`);
-  }
-  // Un objet ne peut appartenir qu'à une seule correspondance confirmée
-  if (newStatus === 'CONFIRMÉ' && await isTaken(match.lostItemId, match.foundItemId, match._id)) {
-    return 'Cet objet fait déjà partie d\'une autre correspondance confirmée';
-  }
-  return null;
-}
-
-/** Après confirmation : les autres propositions sur le même objet sont rejetées automatiquement */
-async function rejectConcurrentMatches(match) {
-  const concurrents = await Match.find({
-    _id: { $ne: match._id },
-    status: 'PROPOSÉ',
-    $or: [{ lostItemId: match.lostItemId }, { foundItemId: match.foundItemId }],
-  }).distinct('_id');
-  if (!concurrents.length) return 0;
-  const { modifiedCount } = await Match.updateMany(
-    { _id: { $in: concurrents }, status: 'PROPOSÉ' },
-    {
-      $set: { status: 'REJETÉ' },
-      $push: {
-        history: {
-          from: 'PROPOSÉ',
-          to: 'REJETÉ',
-          date: new Date(),
-          comment: `Rejet automatique : objet confirmé dans la correspondance ${match._id}`,
-        },
-      },
-    }
-  );
-  await archivePostsOfMatches(concurrents, 'Correspondance rejetée automatiquement');
-  return modifiedCount;
-}
 
 const SORTS = {
   '-score': { score: -1, createdAt: -1 },

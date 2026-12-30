@@ -30,6 +30,7 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 | Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
 | Lecture d'une route `private` (`/api/users`, `/api/roles`) sans token valide | **401** |
 | `PUT`, `PATCH …/status` ou `DELETE` sur `/api/matches/:id` par un `USER` | **403** (gateway) |
+| `PATCH /api/verifications/:id/status` (décider d'une demande) par un `USER` | **403** (gateway) |
 | Modifier, publier, archiver ou supprimer l'avis / la publication d'un autre `USER` | **403** (matching-service) |
 | Aucune instance saine, ou Consul injoignable | **503** |
 | Instance choisie mais injoignable (tuée brutalement) | **502** |
@@ -47,7 +48,7 @@ S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / 
   |---|---|---|
   | `public` | `/api/auth` (inscription, connexion) | aucun token |
   | `read` | `/api/lost-items`, `/api/found-items`, `/api/matches`, `/api/feedbacks`, `/api/posts` | `GET` public (avec un token : vérifié, et l'utilisateur est transmis) ; `POST`, `PUT`, `PATCH`, `DELETE` : `Authorization: Bearer <token>` |
-  | `private` | `/api/users`, `/api/roles` | token obligatoire, même pour lire |
+  | `private` | `/api/users`, `/api/roles`, `/api/verifications` | token obligatoire, même pour lire |
 
 - Correspondances : modifier (`PUT /api/matches/:id`, qui peut aussi changer le statut), changer le statut
   (`PATCH /api/matches/:id/status`) ou supprimer (`DELETE /api/matches/:id`) : réservé à `MODERATOR` et `ADMIN`.

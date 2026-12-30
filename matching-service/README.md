@@ -245,6 +245,13 @@ Message `{ id }` : la copie de l'annonce est supprimée (elle ne sera plus compa
 sont rejetées (« Rejet automatique : annonce supprimée ») ; une correspondance confirmée ou restituée ne change pas.
 L'aiguillage clé → traitement est dans [src/messaging/dispatch.js](src/messaging/dispatch.js).
 
+### Demande de restitution (`verification.approved` / `verification.returned`)
+
+Publiés par le Verification Service ([src/messaging/verificationEvents.js](src/messaging/verificationEvents.js)), avec les
+**mêmes règles** que les routes HTTP ([src/utils/matchStatus.js](src/utils/matchStatus.js)) :
+`approved` → `CONFIRMÉ` (propositions concurrentes rejetées) ; `returned` → `RESTITUÉ` (en passant par `CONFIRMÉ` si le
+message « approuvé » n'est pas encore arrivé). Reçu deux fois, ou correspondance rejetée : rien ne change.
+
 ### Ce que fait le Matching Service
 
 | Règle | Comment |
