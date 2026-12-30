@@ -11,13 +11,16 @@ const isModerator = (user) => ['MODERATOR', 'ADMIN'].includes(user.role);
 const COMMENT_MAX = 500; // comme decisionComment (VerificationRequest) et comment (VerificationStatus)
 const fail = (res, code, message) => res.status(code).json({ success: false, message });
 
-/** La correspondance (matching-service) existe-t-elle, et permet-elle encore une restitution ? */
-async function fetchMatch(matchId) {
+/**
+ * La correspondance (matching-service) existe-t-elle, et permet-elle encore une restitution ?
+ * allowed : statuts acceptés (demander, approuver : PROPOSÉ ou CONFIRMÉ ; remettre l'objet : CONFIRMÉ)
+ */
+async function fetchMatch(matchId, allowed = ['PROPOSÉ', 'CONFIRMÉ']) {
   const { status, body } = await getJson('matching-service', `/api/matches/${matchId}`);
   if (status === 404) return { error: [404, 'Correspondance introuvable'] };
   if (status !== 200) return { error: [502, `matching-service : réponse inattendue (${status})`] };
   const match = body.data;
-  if (!['PROPOSÉ', 'CONFIRMÉ'].includes(match.status)) {
+  if (!allowed.includes(match.status)) {
     return { error: [409, `Correspondance ${match.status} : restitution impossible`] };
   }
   return { match };
@@ -157,9 +160,10 @@ exports.changeStatus = async (req, res, next) => {
     if (status === 'REFUSÉE' && text.length < 3) return fail(res, 400, 'La raison du refus est obligatoire (comment)');
     // Vérifié AVANT d'enregistrer : sinon la décision serait gardée, puis l'historique refusé (400) et l'événement jamais envoyé
     if (text.length > COMMENT_MAX) return fail(res, 400, `Commentaire : ${COMMENT_MAX} caractères maximum`);
-    if (status === 'APPROUVÉE') {
-      // La correspondance a pu être rejetée depuis la demande : on la redemande au Matching Service
-      const { error } = await fetchMatch(request.matchId);
+    if (status === 'APPROUVÉE' || status === 'RESTITUÉE') {
+      // La correspondance a pu être rejetée ou supprimée depuis la demande : on la redemande au Matching Service.
+      // Remettre l'objet demande une correspondance CONFIRMÉ (l'approbation l'a confirmée, par RabbitMQ)
+      const { error } = await fetchMatch(request.matchId, status === 'RESTITUÉE' ? ['CONFIRMÉ'] : undefined);
       if (error) return fail(res, ...error);
     }
 

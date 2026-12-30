@@ -2735,6 +2735,493 @@
       ]
     },
     {
+      "name": "6 ter. Objet remis : la correspondance est revérifiée",
+      "item": [
+        {
+          "name": "[P5] A déclare un objet perdu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"lostP5\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lost-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Harmonica chromatique perdue {{run}}\",\n  \"description\": \"Harmonica chromatique perdue près du port\",\n  \"category\": \"Accessoires\",\n  \"location\": {\n    \"lat\": 37.274,\n    \"lng\": 9.873\n  },\n  \"place\": \"Bizerte — vieux port\",\n  \"date\": \"{{yesterday}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] B déclare l'objet retrouvé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"foundP5\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokB}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Harmonica chromatique trouvée {{run}}\",\n  \"description\": \"Harmonica chromatique trouvée près du port\",\n  \"category\": \"Accessoires\",\n  \"location\": {\n    \"lat\": 37.274,\n    \"lng\": 9.873\n  },\n  \"place\": \"Bizerte — vieux port\",\n  \"date\": \"{{yesterday}}\",\n  \"secretDetail\": \"Initiales D.M. gravées au dos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] Attendre la correspondance automatique",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.find((m) => m.foundItemId === pm.collectionVariables.get('foundP5'))); } catch (e) {}",
+                  "if (!ok && tries < 40) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "",
+                  "  const m = body.data.find((x) => x.foundItemId === pm.collectionVariables.get('foundP5'));",
+                  "  pm.test('Correspondance PROPOSÉ créée par RabbitMQ', () => { pm.expect(m).to.be.an('object'); pm.expect(m.status).to.eql('PROPOSÉ'); });",
+                  "  pm.collectionVariables.set('matchP5', m._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches?q={{lostP5}}"
+          }
+        },
+        {
+          "name": "[P5] A demande la restitution → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"reqP5\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{matchP5}}\",\n  \"proof\": \"Mes initiales D.M. sont gravées au dos\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] Un MODERATOR approuve → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqP5}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROUVÉE\",\n  \"comment\": \"Initiales vérifiées\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] La correspondance passe à CONFIRMÉ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.status === 'CONFIRMÉ'); } catch (e) {}",
+                  "if (!ok && tries < 40) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('CONFIRMÉ', () => pm.expect(body.data.status).to.eql('CONFIRMÉ'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{matchP5}}"
+          }
+        },
+        {
+          "name": "[P5] … puis un MODERATOR rejette la correspondance → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{matchP5}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJETÉ\",\n  \"comment\": \"Erreur de rapprochement\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] Objet remis sur une correspondance REJETÉ → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Message : « REJETÉ »\", () => pm.expect(body.message).to.include(\"REJETÉ\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqP5}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESTITUÉE\",\n  \"comment\": \"Remis\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "[P5] … la demande reste APPROUVÉE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('APPROUVÉE, pas de date de remise', () => { pm.expect(body.data.status).to.eql('APPROUVÉE'); pm.expect(body.data.returnedAt).to.eql(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqP5}}"
+          }
+        },
+        {
+          "name": "[P5] … l'annonce perdue reste OUVERTE",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('OUVERTE', () => pm.expect(body.data.status).to.eql('OUVERTE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/lost-items/{{lostP5}}"
+          }
+        },
+        {
+          "name": "[P5] … l'annonce retrouvée reste OUVERTE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('OUVERTE', () => pm.expect(body.data.status).to.eql('OUVERTE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/found-items/{{foundP5}}"
+          }
+        },
+        {
+          "name": "[P5] ADMIN supprime la demande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqP5}}"
+          }
+        },
+        {
+          "name": "[P5] ADMIN supprime la correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{matchP5}}"
+          }
+        },
+        {
+          "name": "[P5] ADMIN supprime l'annonce perdue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lost-items/{{lostP5}}"
+          }
+        },
+        {
+          "name": "[P5] ADMIN supprime l'annonce retrouvée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items/{{foundP5}}"
+          }
+        }
+      ]
+    },
+    {
       "name": "7. Suppression et nettoyage",
       "item": [
         {

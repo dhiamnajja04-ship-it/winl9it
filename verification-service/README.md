@@ -26,6 +26,8 @@ EN_ATTENTE ──► APPROUVÉE ──► RESTITUÉE (objet remis)
 - Commentaire de décision : 500 caractères au plus, vérifié **avant** d'enregistrer (sinon la décision serait
   gardée sans que l'événement parte).
 - Avant d'approuver, la correspondance est redemandée au Matching Service (elle a pu être rejetée entre-temps).
+- Avant de remettre l'objet (`RESTITUÉE`), elle est redemandée aussi, et doit être `CONFIRMÉ` : si elle a été rejetée
+  ou supprimée après l'approbation → `409` / `404`, et rien ne part (les annonces ne sont pas fermées).
 
 ## Communication avec les autres services
 
@@ -86,10 +88,11 @@ cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run verification-service/postman/WinL9it-Verification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 
-→ 94 requêtes, **134 assertions** : accès (401, 403 gateway), création (auteur de l'objet perdu seulement, 400, 404,
+→ 109 requêtes, **153 assertions** : accès (401, 403 gateway), création (auteur de l'objet perdu seulement, 400, 404,
 409), lecture (les siennes / toutes), preuve, suppression, refus (raison obligatoire), sa propre demande (403),
 approbation → `CONFIRMÉ`, remise → `RESTITUÉ` + annonces `FERMÉE`, historique complet, commentaire de plus de
-500 caractères (`400`, rien n'est enregistré).
+500 caractères (`400`, rien n'est enregistré), objet remis sur une correspondance rejetée après l'approbation (`409`,
+les annonces restent `OUVERTE`).
 
 ## Structure
 
