@@ -182,7 +182,8 @@ Sans cet en-tête (service seul sur le port 3004), rien ne change. Voir [`src/mi
 **Droits** (avec `X-User-Id` et `X-User-Role`, voir [`src/utils/permissions.js`](src/utils/permissions.js)) : modifier,
 publier, archiver ou supprimer un **avis** ou une **publication** est réservé à son **auteur**, à `MODERATOR` et à
 `ADMIN`, sinon `403`. Modifier une correspondance, changer son statut ou la supprimer est réservé à `MODERATOR`
-et `ADMIN` : c'est la gateway qui le vérifie. Sans ces en-têtes (port 3004), aucun contrôle.
+et `ADMIN` : la gateway le vérifie, et le service le revérifie (`requireModerator`, dans `utils/permissions.js`).
+Sans ces en-têtes (port 3004), aucun contrôle.
 
 **Interface web** : bouton « Non connecté » en haut à droite pour coller un token quand l'interface est ouverte
 via la gateway (http://localhost:3000). Sur le port 3004, il n'est pas nécessaire.
@@ -353,9 +354,10 @@ Match — Métier, MatchFeedback — Métier, Match — Nouvelles API, Post (Ent
 Post — Commentaires) : **107 requêtes, 172 assertions**.
 
 Une deuxième collection, `postman/WinL9it-Matching-Service-Revue.postman_collection.json`, teste les corrections
-de la revue de code (**41 requêtes, 58 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
+de la revue de code (**48 requêtes, 70 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
 mal formé (400) et corps trop gros (413), rejet automatique après modification ou suppression d'un avis, objets
-d'une correspondance confirmée non modifiables, aucune proposition sur un objet déjà confirmé. Même environnement,
+d'une correspondance confirmée non modifiables, aucune proposition sur un objet déjà confirmé, rôle vérifié aussi
+par le service (un USER : `403` sur PUT, PATCH /status, DELETE). Même environnement,
 sur 3004 ou via la gateway :
 
 ```bash

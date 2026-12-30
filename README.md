@@ -128,8 +128,9 @@ npm run interface                                   # le parcours complet dans M
 | Verification Service | 134 |
 | Notification Service | 75 |
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
-| Corrections de la revue de code (via 3000, et sur 3004 seul) | 58 |
-| Sécurité de la gateway (dossiers 1 à 5) · 429 · 503 | 82 · 3 · 4 |
+| Corrections de la revue de code (via 3000, et sur 3004 seul) | 70 |
+| Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · 503 | 94 · 3 · 4 |
+| Chemins avec «  » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
 | Interface dans Edge | 24 vérifications |
 

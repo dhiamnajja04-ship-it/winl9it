@@ -1134,6 +1134,257 @@
           }
         }
       ]
+    },
+    {
+      "name": "Sécurité — rôles vérifiés aussi par le service (PUT, PATCH /status, DELETE)",
+      "item": [
+        {
+          "name": "Créer une correspondance (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"ro\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-RO-L\",\n  \"foundItemId\": \"{{rv}}-RO-F\",\n  \"category\": \"Autre\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 60,\n    \"locationScore\": 60,\n    \"dateScore\": 60\n  },\n  \"notes\": \"Rôles vérifiés par le service\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER change le statut (PATCH /status) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{ro}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\",\n  \"comment\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER modifie (PUT) → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{ro}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"REJETÉ\",\n  \"notes\": \"USER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER supprime → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Message : réservée aux rôles MODERATOR, ADMIN\", () => pm.expect(pm.response.json().message).to.include(\"réservée aux rôles MODERATOR, ADMIN\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{ro}}"
+          }
+        },
+        {
+          "name": "Rien n'a changé : PROPOSÉ, notes intactes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('PROPOSÉ, notes d\\'origine', () => { pm.expect(body.data.status).to.eql('PROPOSÉ'); pm.expect(body.data.notes).to.eql('Rôles vérifiés par le service'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ro}}"
+          }
+        },
+        {
+          "name": "MODERATOR change le statut → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('CONFIRMÉ', () => pm.expect(body.data.status).to.eql('CONFIRMÉ'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "MOD-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "MODERATOR"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{ro}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\",\n  \"comment\": \"Modération\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Nettoyage : ADMIN supprime {{ro}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{ro}}"
+          }
+        }
+      ]
     }
   ]
 }

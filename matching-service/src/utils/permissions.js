@@ -17,4 +17,13 @@ function canManage(req, ownerId) {
 const forbidden = (res) =>
   res.status(403).json({ success: false, message: 'Action réservée à l\'auteur, à un modérateur ou à un administrateur' });
 
-module.exports = { canManage, forbidden };
+/**
+ * Middleware : route réservée aux modérateurs et administrateurs (403 sinon). La gateway le vérifie déjà ;
+ * le service le revérifie, au cas où une requête passerait la gateway par un chemin inattendu.
+ */
+function requireModerator(req, res, next) {
+  if (!req.get('X-User-Id') || PRIVILEGED.includes(req.get('X-User-Role'))) return next();
+  res.status(403).json({ success: false, message: `Action réservée aux rôles ${PRIVILEGED.join(', ')}` });
+}
+
+module.exports = { canManage, forbidden, requireModerator };

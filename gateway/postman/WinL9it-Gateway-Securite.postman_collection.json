@@ -1822,6 +1822,232 @@
           }
         }
       ]
+    },
+    {
+      "name": "8. Chemins avec « %5C » — 400",
+      "item": [
+        {
+          "name": "ADMIN crée une correspondance (GW-chemins) → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"gwPath\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"GW-CH-L\",\n  \"foundItemId\": \"GW-CH-F\",\n  \"category\": \"Autre\",\n  \"notes\": \"GW-chemins\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 50,\n    \"locationScore\": 50,\n    \"dateScore\": 50\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER PATCH /api/matches/:id%5Cstatus → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Chemin invalide\", () => pm.expect(pm.response.json().message).to.include(\"Chemin invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwPath}}%5Cstatus",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER PATCH /api/matches/:id%5cstatus (minuscules) → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Chemin invalide\", () => pm.expect(pm.response.json().message).to.include(\"Chemin invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwPath}}%5cstatus",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CONFIRMÉ\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER DELETE /api/matches/:id%5C → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Chemin invalide\", () => pm.expect(pm.response.json().message).to.include(\"Chemin invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwPath}}%5C"
+          }
+        },
+        {
+          "name": "USER PATCH /api/verifications/:id%5Cstatus → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Message : Chemin invalide\", () => pm.expect(pm.response.json().message).to.include(\"Chemin invalide\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gw}}/api/verifications/6b0000000000000000000001%5Cstatus",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROUVÉE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La correspondance est toujours PROPOSÉ",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('PROPOSÉ', () => pm.expect(pm.response.json().data.status).to.eql('PROPOSÉ'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/matches/{{gwPath}}"
+          }
+        },
+        {
+          "name": "ADMIN supprime → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{gw}}/api/matches/{{gwPath}}"
+          }
+        }
+      ]
     }
   ]
 }

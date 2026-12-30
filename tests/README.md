@@ -17,7 +17,7 @@ sans créer de compte. Les tests d'inscription et de connexion utilisent de vrai
 ## Tout lancer
 
 ```bash
-npm run all          # les 9 collections via http://localhost:3000, puis un tableau des résultats
+npm run all          # les 9 collections et le script des chemins avec «  », via http://localhost:3000, puis un tableau
 npm run interface    # le parcours complet dans Microsoft Edge (captures dans interface/captures/)
 ```
 
@@ -29,8 +29,9 @@ npm run interface    # le parcours complet dans Microsoft Edge (captures dans in
 | Verification Service | `verification-service/postman/` | 134 |
 | Notification Service | `notification-service/postman/` | 75 |
 | Matching Service | `matching-service/postman/WinL9it-Matching-Service…` | 172 |
-| Corrections de la revue de code | `matching-service/postman/…-Revue…` | 58 |
-| Sécurité de la gateway (dossiers 1 à 5) | `gateway/postman/` | 82 |
+| Corrections de la revue de code | `matching-service/postman/…-Revue…` | 70 |
+| Sécurité de la gateway (dossiers 1 à 5, 8) | `gateway/postman/` | 94 |
+| Chemins avec «  » (newman ne sait pas les envoyer) | [`securite/antislash.test.js`](securite/antislash.test.js) | 7 |
 | **Parcours complet** | [`parcours/`](parcours/) | 58 |
 | Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 24 vérifications |
 

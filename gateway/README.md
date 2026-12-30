@@ -25,7 +25,7 @@ Chaque requête traverse, dans l'ordre ([`src/app.js`](src/app.js)) :
 | Situation | Réponse |
 |---|---|
 | Plus de `RATE_LIMIT_MAX` requêtes par fenêtre, pour une même IP | **429** (+ `Retry-After`) |
-| Chemin contenant `//` | **400** |
+| Chemin contenant `//`, `` ou `%5C` (le proxy les change en `/` : la règle des rôles serait contournée) | **400** |
 | Route inconnue | **404** |
 | Écriture sans token, token invalide, expiré, ou sans `exp` | **401** |
 | Lecture d'une route `private` (`/api/users`, `/api/roles`) sans token valide | **401** |
@@ -150,8 +150,11 @@ cd gateway
 npm install                  # une fois
 npm run token -- --postman
 
-# Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur (60 requêtes, 82 assertions)
-npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)" --folder "5. Avis et publications : auteur, MODERATOR, ADMIN"
+# Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur, chemins avec %5C (67 requêtes, 94 assertions)
+npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)" --folder "5. Avis et publications : auteur, MODERATOR, ADMIN" --folder "8. Chemins avec « %5C » — 400"
+
+# Chemins avec «  » : newman remplace lui-même «  » par « / », ce test-là est écrit en Node (7 vérifications)
+node ../tests/securite/antislash.test.js
 
 # 429 : relancer la gateway avec RATE_LIMIT_MAX=5 dans gateway/.env (docker compose up -d gateway), puis
 npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "6. Limite de requêtes (429) — RATE_LIMIT_MAX bas"

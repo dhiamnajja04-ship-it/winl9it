@@ -16,10 +16,13 @@ const app = express();
 app.use(logger); // en premier : même les réponses 401, 404 et 429 sont journalisées
 app.use(rateLimiter); // 429 au-delà du seuil, par IP
 
-// Chemin contenant « // » refusé : le proxy fusionne « // » en « / », donc la gateway et le service
-// ne verraient pas le même chemin (DELETE /api/matches//:id échappait à la règle des rôles)
+// Chemin contenant « // », « \ » ou « %5C » (un « \ » encodé) refusé : le proxy fusionne « // » en « / » et
+// change « \ » en « / » (url.parse), donc la gateway et le service ne verraient pas le même chemin
+// (DELETE /api/matches//:id et PATCH /api/matches/:id\status échappaient à la règle des rôles)
 app.use((req, res, next) => {
-  if (req.path.includes('//')) return res.status(400).json({ success: false, message: 'Chemin invalide (« // »)' });
+  if (/\/\/|\\|%5c/i.test(req.path)) {
+    return res.status(400).json({ success: false, message: 'Chemin invalide (« // », « \\ » ou « %5C »)' });
+  }
   next();
 });
 

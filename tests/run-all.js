@@ -1,5 +1,6 @@
 /**
- * Lance toutes les collections Postman (newman) à travers la gateway et affiche un tableau des résultats.
+ * Lance toutes les collections Postman (newman), puis les scripts Node de tests/securite/, à travers la gateway,
+ * et affiche un tableau des résultats.
  * La pile Docker doit tourner, et les tokens de test exister (cd gateway && npm run token -- --postman).
  *
  *   cd tests && npm install          (une fois : newman et playwright-core)
@@ -20,7 +21,9 @@ const NEWMAN = require.resolve('newman/bin/newman.js');
 const TOKENS = 'gateway/postman/tokens.postman_globals.json';
 const ENV = 'matching-service/postman/WinL9it-Local.postman_environment.json';
 const SECURITY = ['1. Lecture publique et routes', '2. JWT — 401', '3. Rôles — 403', '4. Identité (X-User-Id)',
-  '5. Avis et publications : auteur, MODERATOR, ADMIN'];
+  '5. Avis et publications : auteur, MODERATOR, ADMIN', '8. Chemins avec « %5C » — 400'];
+// Tests écrits en Node (et non en Postman) : newman ne sait pas envoyer certains chemins tels quels
+const SCRIPTS = [['Chemins avec « \\ » (Node)', 'tests/securite/antislash.test.js']];
 
 const RUNS = [
   ['User Service', 'user-service/postman/WinL9it-User-Service.postman_collection.json'],
@@ -30,7 +33,7 @@ const RUNS = [
   ['Notification Service', 'notification-service/postman/WinL9it-Notification-Service.postman_collection.json'],
   ['Matching Service (via 3000)', 'matching-service/postman/WinL9it-Matching-Service.postman_collection.json', ['-e', ENV, '--env-var', 'baseUrl=http://localhost:3000']],
   ['Corrections de la revue (via 3000)', 'matching-service/postman/WinL9it-Matching-Service-Revue.postman_collection.json', ['-e', ENV, '--env-var', 'baseUrl=http://localhost:3000']],
-  ['Sécurité de la gateway (1 à 5)', 'gateway/postman/WinL9it-Gateway-Securite.postman_collection.json', SECURITY.flatMap((f) => ['--folder', f])],
+  ['Sécurité de la gateway (1 à 5, 8)', 'gateway/postman/WinL9it-Gateway-Securite.postman_collection.json', SECURITY.flatMap((f) => ['--folder', f])],
   ['Parcours complet', 'tests/parcours/WinL9it-Parcours.postman_collection.json'],
 ];
 if (process.argv.includes('--3004')) {
@@ -61,6 +64,22 @@ for (const [name, collection, extra = []] of RUNS) {
   const failed = stats.assertions.failed + stats.requests.failed;
   console.log(failed ? `❌ ${failed} échec(s)` : '✅');
   results.push({ name, requests: stats.requests.total, assertions: stats.assertions.total, failed });
+}
+
+// Scripts Node : ils écrivent leur résultat ({ requests, assertions, failed }) dans un fichier JSON
+for (const [name, script] of SCRIPTS) {
+  const report = path.join(os.tmpdir(), `winl9it-${Date.now()}.json`);
+  process.stdout.write(`▶ ${name}… `);
+  spawnSync(process.execPath, [script, '--json', report], { cwd: ROOT, stdio: 'ignore' });
+  if (!fs.existsSync(report)) {
+    console.log('impossible de lancer le script');
+    results.push({ name, requests: '-', assertions: '-', failed: '?' });
+    continue;
+  }
+  const r = JSON.parse(fs.readFileSync(report, 'utf8'));
+  fs.unlinkSync(report);
+  console.log(r.failed ? `❌ ${r.failed} échec(s)` : '✅');
+  results.push({ name, ...r });
 }
 
 console.log('\n| Collection | Requêtes | Assertions | Échecs |\n|---|---|---|---|');
