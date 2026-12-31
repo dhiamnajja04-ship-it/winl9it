@@ -1,0 +1,204 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "WinL9it — User Service",
+    "version": "1.0.0",
+    "description": "Inscription, connexion (JWT HS256 { sub, role, exp }), profil, gestion des utilisateurs et des rôles.\n\nVia la gateway (http://localhost:3000) : `/api/auth` est public ; `/api/users` et `/api/roles` demandent un token, même pour lire. Bouton **Authorize** : coller le token reçu à la connexion."
+  },
+  "servers": [{ "url": "/", "description": "Même adresse que cette page (gateway ou service)" }],
+  "tags": [
+    { "name": "Auth", "description": "Inscription et connexion (publiques)" },
+    { "name": "Profil", "description": "Mon profil (connecté)" },
+    { "name": "Users", "description": "Gestion des utilisateurs (ADMIN)" },
+    { "name": "Roles", "description": "Rôles : lecture (connecté), gestion (ADMIN)" }
+  ],
+  "components": {
+    "securitySchemes": { "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } },
+    "parameters": {
+      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "example": "6760f0c2a1b2c3d4e5f60718" }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "name": { "type": "string", "example": "Adem Nekaies" },
+          "email": { "type": "string", "example": "adem@winl9it.tn" },
+          "role": { "type": "string", "example": "USER" },
+          "level": { "type": "string", "enum": ["USER", "MODERATOR", "ADMIN"] },
+          "active": { "type": "boolean" },
+          "lastLoginAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "_id": { "type": "string" },
+          "name": { "type": "string", "example": "SUPPORT" },
+          "description": { "type": "string", "example": "Équipe support" },
+          "level": { "type": "string", "enum": ["USER", "MODERATOR", "ADMIN"] },
+          "system": { "type": "boolean" },
+          "users": { "type": "integer", "description": "Nombre d'utilisateurs qui ont ce rôle" }
+        }
+      },
+      "AuthResult": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "token": { "type": "string" },
+              "expiresIn": { "type": "integer", "example": 7200 },
+              "user": { "$ref": "#/components/schemas/User" }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": { "success": { "type": "boolean", "example": false }, "message": { "type": "string" } }
+      }
+    },
+    "responses": {
+      "400": { "description": "Données invalides", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "401": { "description": "Connexion requise", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "403": { "description": "Droit insuffisant", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "404": { "description": "Introuvable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "409": { "description": "Conflit (doublon ou règle métier)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    }
+  },
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Inscription (crée toujours un USER)",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["name", "email", "password"],
+            "properties": {
+              "name": { "type": "string", "example": "Adem Nekaies" },
+              "email": { "type": "string", "example": "adem@winl9it.tn" },
+              "password": { "type": "string", "example": "MotDePasse1", "description": "8 à 72 caractères, au moins une lettre et un chiffre" }
+            }
+          } } }
+        },
+        "responses": {
+          "201": { "description": "Compte créé + token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResult" } } } },
+          "400": { "$ref": "#/components/responses/400" },
+          "409": { "$ref": "#/components/responses/409" }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "Connexion : renvoie un token valable 2 h",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "required": ["email", "password"],
+            "properties": { "email": { "type": "string", "example": "adem@winl9it.tn" }, "password": { "type": "string", "example": "MotDePasse1" } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Connecté", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResult" } } } },
+          "400": { "$ref": "#/components/responses/400" },
+          "401": { "description": "Email ou mot de passe incorrect" },
+          "403": { "description": "Compte désactivé" }
+        }
+      }
+    },
+    "/api/users/me": {
+      "get": {
+        "tags": ["Profil"], "summary": "Mon profil", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Profil" }, "401": { "$ref": "#/components/responses/401" }, "404": { "$ref": "#/components/responses/404" } }
+      },
+      "put": {
+        "tags": ["Profil"], "summary": "Modifier mon nom ou mon mot de passe", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "content": { "application/json": { "schema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "password": { "type": "string", "description": "Nouveau mot de passe" },
+            "currentPassword": { "type": "string", "description": "Obligatoire pour changer le mot de passe" }
+          }
+        } } } },
+        "responses": { "200": { "description": "Profil modifié" }, "400": { "$ref": "#/components/responses/400" }, "401": { "$ref": "#/components/responses/401" } }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "tags": ["Users"], "summary": "Liste des utilisateurs (ADMIN)", "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" }, "description": "Recherche dans le nom et l'email" },
+          { "name": "role", "in": "query", "schema": { "type": "string" } },
+          { "name": "active", "in": "query", "schema": { "type": "string", "enum": ["true", "false"] } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "default": 20, "maximum": 100 } }
+        ],
+        "responses": { "200": { "description": "Liste paginée" }, "401": { "$ref": "#/components/responses/401" }, "403": { "$ref": "#/components/responses/403" } }
+      },
+      "post": {
+        "tags": ["Users"], "summary": "Créer un utilisateur avec un rôle (ADMIN)", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["name", "email", "password"],
+          "properties": { "name": { "type": "string" }, "email": { "type": "string" }, "password": { "type": "string" }, "role": { "type": "string", "example": "MODERATOR" } }
+        } } } },
+        "responses": { "201": { "description": "Créé" }, "400": { "$ref": "#/components/responses/400" }, "403": { "$ref": "#/components/responses/403" }, "409": { "$ref": "#/components/responses/409" } }
+      }
+    },
+    "/api/users/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "tags": ["Users"], "summary": "Détail (ADMIN)", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Utilisateur" }, "403": { "$ref": "#/components/responses/403" }, "404": { "$ref": "#/components/responses/404" } }
+      },
+      "put": {
+        "tags": ["Users"], "summary": "Modifier : nom, email, rôle, actif, mot de passe (ADMIN)", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "content": { "application/json": { "schema": {
+          "type": "object",
+          "properties": { "name": { "type": "string" }, "email": { "type": "string" }, "role": { "type": "string" }, "active": { "type": "boolean" }, "password": { "type": "string" } }
+        } } } },
+        "responses": { "200": { "description": "Modifié" }, "400": { "$ref": "#/components/responses/400" }, "404": { "$ref": "#/components/responses/404" }, "409": { "description": "Son propre rôle ou se désactiver soi-même" } }
+      },
+      "delete": {
+        "tags": ["Users"], "summary": "Supprimer (ADMIN, pas soi-même)", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Supprimé" }, "404": { "$ref": "#/components/responses/404" }, "409": { "description": "Son propre compte" } }
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "tags": ["Roles"], "summary": "Liste des rôles (avec le nombre d'utilisateurs)", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Rôles" }, "401": { "$ref": "#/components/responses/401" } }
+      },
+      "post": {
+        "tags": ["Roles"], "summary": "Créer un rôle (ADMIN)", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["name", "level"],
+          "properties": { "name": { "type": "string", "example": "SUPPORT" }, "description": { "type": "string" }, "level": { "type": "string", "enum": ["USER", "MODERATOR", "ADMIN"] } }
+        } } } },
+        "responses": { "201": { "description": "Créé" }, "400": { "$ref": "#/components/responses/400" }, "403": { "$ref": "#/components/responses/403" }, "409": { "$ref": "#/components/responses/409" } }
+      }
+    },
+    "/api/roles/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "tags": ["Roles"], "summary": "Détail", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Rôle" }, "404": { "$ref": "#/components/responses/404" } }
+      },
+      "put": {
+        "tags": ["Roles"], "summary": "Modifier (ADMIN) — rôle système : description seulement", "security": [{ "bearerAuth": [] }],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Role" } } } },
+        "responses": { "200": { "description": "Modifié" }, "400": { "$ref": "#/components/responses/400" }, "409": { "$ref": "#/components/responses/409" } }
+      },
+      "delete": {
+        "tags": ["Roles"], "summary": "Supprimer (ADMIN) — ni système, ni utilisé", "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Supprimé" }, "404": { "$ref": "#/components/responses/404" }, "409": { "$ref": "#/components/responses/409" } }
+      }
+    }
+  }
+}

@@ -10,11 +10,24 @@ const matchRoutes = require('./routes/match.routes');
 const feedbackRoutes = require('./routes/feedback.routes');
 const postRoutes = require('./routes/post.routes');
 const errorHandler = require('./middlewares/errorHandler');
+const gatewayIdentity = require('./middlewares/gatewayIdentity');
+const rabbitmq = require('./config/rabbitmq');
+const outbox = require('./messaging/outbox');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
+
+// Paramètres d'URL : du texte uniquement. Un objet comme ?status[$ne]=… deviendrait un opérateur MongoDB
+// dans les filtres (injection) : refusé ici, une seule fois pour toutes les routes
+app.use((req, res, next) => {
+  const bad = Object.keys(req.query).find((key) => typeof req.query[key] !== 'string');
+  if (bad) return res.status(400).json({ success: false, message: `Paramètre invalide : ${bad} (texte attendu)` });
+  next();
+});
+
+app.use(gatewayIdentity); // X-User-Id (gateway) remplace userId / authorId envoyés par le client
 
 // Nom de l'instance qui a répondu : permet de vérifier que la gateway répartit les requêtes
 app.use((req, res, next) => {
@@ -26,11 +39,13 @@ app.use((req, res, next) => {
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Health check appelé par Consul et Docker : 200 si MongoDB répond, 503 sinon
-app.get('/health', (req, res) => {
+app.get('/health', async (req, res) => {
   const up = mongoose.connection.readyState === 1;
   res.status(up ? 200 : 503).json({
     service: 'matching-service',
     status: up ? 'UP' : 'DOWN',
+    rabbitmq: rabbitmq.status(), // information seulement : le code (200 / 503) ne dépend que de MongoDB
+    messagesEnAttente: up ? await outbox.pendingCount().catch(() => null) : null, // boîte d'envoi (match.created)
     timestamp: new Date().toISOString(),
   });
 });

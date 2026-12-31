@@ -1,0 +1,1207 @@
+{
+  "info": {
+    "_postman_id": "d0ad30b0-a94f-4359-b7bf-37ee39b9ca91",
+    "name": "WinL9it - Parcours complet",
+    "description": "Test automatique du parcours complet, à travers la gateway : inscription, connexion, objet perdu, objet retrouvé,\ncorrespondance automatique, notification, demande, approbation, restitution. Les effets RabbitMQ sont attendus\n(la requête est répétée jusqu'au résultat, 20 s au plus). Tout ce qui est créé est supprimé à la fin.\n\nDepuis la racine du dépôt :\n`cd gateway && npm run token -- --postman && cd ..`\n`npx newman run tests/parcours/WinL9it-Parcours.postman_collection.json -g gateway/postman/tokens.postman_globals.json`",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Inscription et connexion",
+      "item": [
+        {
+          "name": "Les 6 services sont en ligne (vus par la gateway dans Consul)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"run\", Date.now());",
+                  "pm.collectionVariables.set(\"yesterday\", new Date(Date.now() - 86400000).toISOString().slice(0, 10));",
+                  "pm.collectionVariables.set(\"tries\", 0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "['user-service', 'lost-item-service', 'found-item-service', 'matching-service', 'verification-service', 'notification-service']",
+                  "  .forEach((s) => pm.test(`${s} : au moins une instance saine`, () => pm.expect(body.services[s]).to.be.at.least(1)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        },
+        {
+          "name": "Inscription de Amel (a perdu son téléphone)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Compte USER créé', () => pm.expect(body.data.user.role).to.eql('USER'));",
+                  "pm.collectionVariables.set(\"idA\", body.data.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Amel (a perdu son téléphone)\",\n  \"email\": \"a.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Inscription de Bassem (l'a trouvé)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Compte USER créé', () => pm.expect(body.data.user.role).to.eql('USER'));",
+                  "pm.collectionVariables.set(\"idB\", body.data.user._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Bassem (l'a trouvé)\",\n  \"email\": \"b.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de Amel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const decode = (t) => JSON.parse(CryptoJS.enc.Base64.parse(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')).toString(CryptoJS.enc.Utf8));",
+                  "pm.test('Token JWT { sub, role, exp } du bon utilisateur', () => { const p = decode(body.data.token); pm.expect(p.sub).to.eql(pm.collectionVariables.get('idA')); pm.expect(p.exp).to.be.a('number'); });",
+                  "pm.collectionVariables.set(\"tokA\", body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"a.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de Bassem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const decode = (t) => JSON.parse(CryptoJS.enc.Base64.parse(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')).toString(CryptoJS.enc.Utf8));",
+                  "pm.test('Token JWT { sub, role, exp } du bon utilisateur', () => { const p = decode(body.data.token); pm.expect(p.sub).to.eql(pm.collectionVariables.get('idB')); pm.expect(p.exp).to.be.a('number'); });",
+                  "pm.collectionVariables.set(\"tokB\", body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"b.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un ADMIN crée un compte modérateur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"idM\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mouna (modératrice)\",\n  \"email\": \"m.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\",\n  \"role\": \"MODERATOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Connexion de la modératrice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const decode = (t) => JSON.parse(CryptoJS.enc.Base64.parse(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')).toString(CryptoJS.enc.Utf8));",
+                  "pm.test('Token de niveau MODERATOR', () => pm.expect(decode(body.data.token).role).to.eql('MODERATOR'));",
+                  "pm.collectionVariables.set(\"tokM\", body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"m.parcours.{{run}}@test.tn\",\n  \"password\": \"MotDePasse1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Objet perdu, objet retrouvé",
+      "item": [
+        {
+          "name": "Amel déclare son téléphone perdu",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Annonce OUVERTE, auteur Amel', () => { pm.expect(body.data.status).to.eql('OUVERTE'); pm.expect(body.data.userId).to.eql(pm.collectionVariables.get('idA')); });",
+                  "pm.collectionVariables.set(\"lostId\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lost-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Samsung Galaxy S23 vert {{run}}\",\n  \"description\": \"Téléphone Samsung Galaxy S23 vert avec une coque transparente fissurée\",\n  \"category\": \"Électronique\",\n  \"location\": {\n    \"lat\": 36.8992,\n    \"lng\": 10.1894\n  },\n  \"place\": \"ESPRIT, bloc E\",\n  \"date\": \"{{yesterday}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… avec une photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Photo JPEG', () => pm.expect(body.data.mimeType).to.eql('image/jpeg'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lost-items/{{lostId}}/media",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "tests/files/photo.jpg"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bassem déclare le téléphone trouvé (avec un détail secret)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"foundId\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokB}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Samsung vert trouvé {{run}}\",\n  \"description\": \"Téléphone Samsung Galaxy S23 vert trouvé avec une coque transparente fissurée\",\n  \"category\": \"Électronique\",\n  \"location\": {\n    \"lat\": 36.8995,\n    \"lng\": 10.1897\n  },\n  \"place\": \"ESPRIT, cafétéria\",\n  \"date\": \"{{yesterday}}\",\n  \"secretDetail\": \"Fond d'écran : un chat noir {{run}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "… avec une photo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Photo PNG', () => pm.expect(body.data.mimeType).to.eql('image/png'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items/{{foundId}}/media",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "photo",
+                  "type": "file",
+                  "src": "tests/files/photo.png"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Le public ne voit pas le détail secret",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('Pas de secretDetail', () => pm.expect(pm.response.text()).to.not.include('chat noir'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/found-items/{{foundId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Correspondance automatique et notifications (RabbitMQ)",
+      "item": [
+        {
+          "name": "Le Matching Service crée la correspondance tout seul",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.find((m) => m.foundItemId === pm.collectionVariables.get('foundId'))); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  const m = body.data.find((x) => x.foundItemId === pm.collectionVariables.get('foundId'));",
+                  "  pm.test('Correspondance PROPOSÉ entre les deux annonces', () => { pm.expect(m.status).to.eql('PROPOSÉ'); pm.expect(m.lostItemId).to.eql(pm.collectionVariables.get('lostId')); });",
+                  "  pm.test('Score au-dessus du seuil (50)', () => pm.expect(m.score).to.be.at.least(50));",
+                  "  pm.collectionVariables.set(\"matchId\", m._id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches?q={{lostId}}"
+          }
+        },
+        {
+          "name": "Amel reçoit « Correspondance trouvée »",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.find((n) => n.link.matchId === pm.collectionVariables.get('matchId'))); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('Notification pour Amel', () => pm.expect(body.data.find((n) => n.link.matchId === pm.collectionVariables.get('matchId')).message).to.include('votre objet perdu'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications?type=CORRESPONDANCE"
+          }
+        },
+        {
+          "name": "Bassem aussi",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.find((n) => n.link.matchId === pm.collectionVariables.get('matchId'))); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('Notification pour Bassem', () => pm.expect(body.data.find((n) => n.link.matchId === pm.collectionVariables.get('matchId')).message).to.include('que vous avez trouvé'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications?type=CORRESPONDANCE"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Demande, approbation, restitution",
+      "item": [
+        {
+          "name": "Amel demande la restitution, avec une preuve",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Demande EN_ATTENTE', () => pm.expect(body.data.status).to.eql('EN_ATTENTE'));",
+                  "pm.collectionVariables.set(\"reqId\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{matchId}}\",\n  \"proof\": \"Mon fond d'écran est la photo de mon chat noir\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La modératrice voit la demande en attente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('La demande d\\'Amel', () => pm.expect(body.data[0]._id).to.eql(pm.collectionVariables.get('reqId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokM}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications?status=EN_ATTENTE&matchId={{matchId}}"
+          }
+        },
+        {
+          "name": "… et le détail secret de l'objet retrouvé, pour comparer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Détail secret visible par la modératrice', () => pm.expect(body.data.secretDetail).to.include('chat noir'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokM}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items/{{foundId}}"
+          }
+        },
+        {
+          "name": "La modératrice approuve",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('APPROUVÉE', () => pm.expect(body.data.status).to.eql('APPROUVÉE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokM}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APPROUVÉE\",\n  \"comment\": \"Le fond d'écran correspond au détail secret\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La correspondance passe à CONFIRMÉ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.status === 'CONFIRMÉ'); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('CONFIRMÉ', () => pm.expect(body.data.status).to.eql('CONFIRMÉ'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}"
+          }
+        },
+        {
+          "name": "Amel reçoit « Demande approuvée »",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.find((n) => n.link.requestId === pm.collectionVariables.get('reqId'))); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('Notification « Demande approuvée »', () => pm.expect(body.data.find((n) => n.link.requestId === pm.collectionVariables.get('reqId')).title).to.eql('Demande approuvée'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications?type=DEMANDE_APPROUVÉE"
+          }
+        },
+        {
+          "name": "Le téléphone est remis à Amel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('RESTITUÉE', () => pm.expect(body.data.status).to.eql('RESTITUÉE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokM}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"RESTITUÉE\",\n  \"comment\": \"Remis en main propre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La correspondance passe à RESTITUÉ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.status === 'RESTITUÉ'); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('RESTITUÉ', () => pm.expect(body.data.status).to.eql('RESTITUÉ'));",
+                  "  pm.test('Historique PROPOSÉ → CONFIRMÉ → RESTITUÉ', () => pm.expect(body.data.history.map((h) => h.to)).to.eql(['PROPOSÉ', 'CONFIRMÉ', 'RESTITUÉ']));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}"
+          }
+        },
+        {
+          "name": "L'annonce perdue est fermée",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.status === 'FERMÉE'); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('Objet perdu FERMÉE', () => pm.expect(body.data.status).to.eql('FERMÉE'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/lost-items/{{lostId}}"
+          }
+        },
+        {
+          "name": "L'annonce retrouvée est fermée",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 400);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const tries = Number(pm.collectionVariables.get('tries') || 0);",
+                  "let ok = false;",
+                  "try { ok = Boolean(body.data.status === 'FERMÉE'); } catch (e) {}",
+                  "if (!ok && tries < 50) {",
+                  "  pm.collectionVariables.set('tries', tries + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.collectionVariables.set('tries', 0);",
+                  "  pm.test('Objet retrouvé FERMÉE', () => pm.expect(body.data.status).to.eql('FERMÉE'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/found-items/{{foundId}}"
+          }
+        },
+        {
+          "name": "Historique de la demande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('EN_ATTENTE → APPROUVÉE → RESTITUÉE', () => pm.expect(body.data.map((h) => h.to)).to.eql(['EN_ATTENTE', 'APPROUVÉE', 'RESTITUÉE']));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqId}}/history"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Nettoyage",
+      "item": [
+        {
+          "name": "Supprimer les notifications d'Amel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "body.data.forEach((n) => pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/notifications/' + n._id, method: 'DELETE', header: { Authorization: 'Bearer ' + pm.collectionVariables.get('tokA') } }, () => {}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokA}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications?limit=100"
+          }
+        },
+        {
+          "name": "Supprimer les notifications de Bassem",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "body.data.forEach((n) => pm.sendRequest({ url: pm.variables.replaceIn('{{baseUrl}}') + '/api/notifications/' + n._id, method: 'DELETE', header: { Authorization: 'Bearer ' + pm.collectionVariables.get('tokB') } }, () => {}));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokB}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications?limit=100"
+          }
+        },
+        {
+          "name": "Supprimer la demande",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/verifications/{{reqId}}"
+          }
+        },
+        {
+          "name": "Supprimer la correspondance",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches/{{matchId}}"
+          }
+        },
+        {
+          "name": "Supprimer l'annonce perdue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lost-items/{{lostId}}"
+          }
+        },
+        {
+          "name": "Supprimer l'annonce retrouvée",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/found-items/{{foundId}}"
+          }
+        },
+        {
+          "name": "Supprimer le compte {{idA}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{idA}}"
+          }
+        },
+        {
+          "name": "Supprimer le compte {{idB}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{idB}}"
+          }
+        },
+        {
+          "name": "Supprimer le compte {{idM}}",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_ADMIN}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{idM}}"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    }
+  ]
+}

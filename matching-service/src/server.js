@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 const app = require('./app');
 const connectDB = require('./config/db');
 const { register, deregister } = require('./config/consul');
+const rabbitmq = require('./config/rabbitmq');
+const { handleMessage, ROUTING_KEYS } = require('./messaging/dispatch');
+const outbox = require('./messaging/outbox');
 
 const PORT = Number(process.env.PORT || 3004);
 
@@ -14,6 +17,10 @@ connectDB()
       console.log(`🖥️  Interface : http://localhost:${PORT}`);
       console.log(`📘 Swagger   : http://localhost:${PORT}/api-docs`);
       await register(PORT);
+      // Événements des autres services (objets publiés, supprimés…) : le service démarre même si RabbitMQ est éteint
+      // À chaque connexion, la boîte d'envoi (match.created) se vide
+      await rabbitmq.start(handleMessage, { keys: ROUTING_KEYS, whenConnected: outbox.flush });
+      outbox.start();
     });
 
     // Arrêt propre (Ctrl+C ou docker compose down)
@@ -23,6 +30,8 @@ connectDB()
       stopping = true;
       setTimeout(() => process.exit(1), 5000).unref(); // sécurité si l'arrêt se bloque
       await deregister();
+      outbox.stop();
+      await rabbitmq.stop(); // avant MongoDB : un message en cours de traitement retourne dans la file
       server.close();
       await mongoose.disconnect();
       process.exit(0);

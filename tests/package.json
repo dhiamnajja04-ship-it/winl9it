@@ -1,0 +1,15 @@
+{
+  "name": "winl9it-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tests de bout en bout de WinL9it : toutes les collections Postman (newman) et l'interface dans Edge",
+  "scripts": {
+    "all": "node run-all.js",
+    "all:3004": "node run-all.js --3004",
+    "interface": "node interface/interface.test.js"
+  },
+  "devDependencies": {
+    "newman": "^6.2.1",
+    "playwright-core": "1.66.1"
+  }
+}

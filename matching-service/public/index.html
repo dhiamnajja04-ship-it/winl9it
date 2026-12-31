@@ -94,6 +94,20 @@
     }
     @media (max-width: 560px) { .brand-sub, .nav a span { display: none; } .health { font-size: 0; gap: 0; padding: 8px; } }
 
+    /* Connexion (token JWT) : bouton + panneau sous la barre du haut */
+    .topbar-inner { position: relative; }
+    .auth-btn { max-width: 220px; }
+    .auth-btn span { overflow: hidden; text-overflow: ellipsis; }
+    .auth-btn.on { --c: var(--teal); border-color: color-mix(in srgb, var(--teal) 45%, transparent); background: var(--teal-soft); }
+    .auth-btn.expired { --c: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-soft); }
+    /* .card.auth-panel (et non .auth-panel) : plus prioritaire que .card, qui ajoute un fondu d'apparition */
+    .card.auth-panel { position: absolute; right: 20px; top: calc(100% + 8px); width: min(400px, calc(100vw - 32px)); z-index: 40; animation: none; }
+    .auth-panel textarea { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
+    .auth-panel .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .auth-note { display: flex; gap: 6px; margin: 12px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+    .auth-note .i { flex: none; margin-top: 1px; }
+    @media (max-width: 560px) { .auth-btn span { display: none; } .auth-panel { right: 16px; } }
+
     /* =================== Boutons =================== */
     .btn { --b: var(--surface-2); --c: var(--ink); position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: var(--b); color: var(--c); font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; white-space: nowrap; text-decoration: none; transition: transform .15s var(--ease), box-shadow .2s var(--ease), background .2s, filter .2s, opacity .2s; }
     .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px color-mix(in srgb, var(--c) 18%, transparent); }
@@ -530,8 +544,20 @@
       </nav>
       <div class="top-actions">
         <span class="health" id="health" title="État de l'API">API…</span>
+        <button class="btn btn-outline btn-sm auth-btn" id="auth-btn" type="button" title="Token de connexion (API Gateway)" aria-expanded="false" aria-controls="auth-panel"><svg class="i"><use href="#i-user"/></svg><span id="auth-label">Non connecté</span></button>
         <button class="btn btn-outline btn-icon" id="theme-btn" type="button" title="Changer de thème" aria-label="Changer de thème"><svg class="i"><use href="#i-moon"/></svg></button>
         <a class="btn btn-outline btn-icon" href="/api-docs" target="_blank" title="Documentation Swagger" aria-label="Documentation Swagger"><svg class="i"><use href="#i-book"/></svg></a>
+      </div>
+
+      <!-- Connexion : token JWT envoyé à l'API Gateway (inutile si le service est utilisé seul sur le port 3004) -->
+      <div class="card auth-panel" id="auth-panel" hidden>
+        <label for="auth-token" style="margin-top: 0">Token JWT</label>
+        <textarea id="auth-token" rows="4" placeholder="Collez un token (npm run token dans gateway/)"></textarea>
+        <div class="actions">
+          <button class="btn btn-primary btn-sm" id="auth-save" type="button"><svg class="i"><use href="#i-check"/></svg><span>Utiliser ce token</span></button>
+          <button class="btn btn-outline btn-sm" id="auth-clear" type="button">Se déconnecter</button>
+        </div>
+        <p class="auth-note"><svg class="i"><use href="#i-shield"/></svg><span>Le nom et le rôle affichés sont lus dans le token pour information : c'est l'API Gateway qui vérifie le token et décide des droits. Le token est gardé dans cet onglet uniquement.</span></p>
       </div>
     </div>
   </header>
@@ -890,11 +916,65 @@
       while ($('toasts').children.length > 4) $('toasts').firstElementChild.remove();
     }
 
+    /* ---------- Connexion : token JWT pour l'API Gateway ---------- */
+    // Gardé dans cet onglet seulement (sessionStorage). Le nom et le rôle sont lus dans le token
+    // pour information : c'est la gateway qui vérifie la signature et décide des droits.
+    const TOKEN_KEY = 'wl-token';
+    const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+    function setToken(token) {
+      try { token ? sessionStorage.setItem(TOKEN_KEY, token) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+      paintAuth();
+    }
+    // Contenu du token (sans vérification) : { sub, role, expired }, ou null s'il est illisible
+    function tokenInfo(token) {
+      try {
+        const p = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return { sub: p.sub, role: p.role, expired: typeof p.exp === 'number' && p.exp * 1000 < Date.now() };
+      } catch (e) { return null; }
+    }
+    function paintAuth() {
+      const token = getToken(), info = token && tokenInfo(token);
+      $('auth-btn').classList.toggle('on', !!info && !info.expired);
+      $('auth-btn').classList.toggle('expired', !!info && info.expired);
+      $('auth-label').textContent = !token ? 'Non connecté'
+        : !info ? 'Token illisible'
+        : `${info.sub} · ${info.role}${info.expired ? ' (expiré)' : ''}`;
+      // Le champ « Utilisateur » des publications suit le token (lecture seule tant qu'un token est collé)
+      $('me').readOnly = !!(info && info.sub);
+      if (info && info.sub) $('me').value = info.sub;
+    }
+    function toggleAuthPanel(open = $('auth-panel').hidden) {
+      $('auth-panel').hidden = !open;
+      $('auth-btn').setAttribute('aria-expanded', String(open));
+      if (open) { $('auth-token').value = getToken(); $('auth-token').focus(); }
+    }
+    $('auth-btn').addEventListener('click', () => toggleAuthPanel());
+    $('auth-save').addEventListener('click', () => {
+      const token = $('auth-token').value.trim().replace(/^Bearer\s+/i, '');
+      setToken(token);
+      toggleAuthPanel(false);
+      toast(token ? 'Token enregistré pour cet onglet' : 'Aucun token : vous êtes déconnecté');
+      loadPosts(); // j'aime et boutons « Supprimer » selon le nouvel utilisateur
+    });
+    $('auth-clear').addEventListener('click', () => { setToken(''); toggleAuthPanel(false); toast('Déconnecté : token effacé'); loadPosts(); });
+    paintAuth();
+
     async function api(url, options = {}) {
+      const token = getToken();
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = 'Bearer ' + token; // ignoré par le service seul (port 3004)
       let res;
-      try { res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options }); }
+      try { res = await fetch(url, { headers, ...options }); }
       catch { throw new Error('Serveur injoignable — le service est-il démarré ?'); }
       const body = await res.json().catch(() => ({}));
+      // Réponses de l'API Gateway : 401 = pas (ou plus) connecté, 403 = connecté mais droit insuffisant
+      if (res.status === 401) {
+        toggleAuthPanel(true);
+        throw new Error(token
+          ? `Token refusé (${body.message || 'invalide ou expiré'}) : collez un nouveau token`
+          : 'Connexion requise : collez un token avec le bouton « Non connecté » en haut à droite');
+      }
+      if (res.status === 403) throw new Error(`Droit insuffisant : ${body.message || 'action non autorisée pour votre rôle'}`);
       if (!res.ok) throw new Error((body.errors && body.errors.join(' • ')) || body.message || `Erreur ${res.status}`);
       return body;
     }
@@ -1292,7 +1372,8 @@
     /* ---------- Publications (entité Post) ---------- */
     let currentMatch = null;
     let postFilter = 'feed';
-    const me = () => $('me').value.trim() || 'USER-001';
+    // « Moi » = l'utilisateur du token s'il y en a un (via la gateway), sinon le champ « Utilisateur »
+    const me = () => (tokenInfo(getToken()) || {}).sub || $('me').value.trim() || 'USER-001';
     const fmtDate = (d) => (d ? new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }) : '');
     function postCard(p, i = 0) {
       const likes = p.likesCount ?? (p.likes || []).length;

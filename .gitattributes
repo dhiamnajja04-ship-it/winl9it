@@ -1,0 +1,2 @@
+# Fichiers de test : jamais de conversion des fins de ligne (Git les garde tels quels)
+tests/files/* binary

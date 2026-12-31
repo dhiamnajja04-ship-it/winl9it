@@ -1,0 +1,25 @@
+/** Tracés des icônes (SVG, 24 × 24), dessinées une par une. On les affiche avec icon('bell'), dans ui.js. */
+export const PATHS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
+  search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.5 16.5L21 21',
+  found: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  plus: 'M12 5v14M5 12h14',
+  user: 'M12 4a4 4 0 100 8 4 4 0 000-8zM4 21c1-5 4-7 8-7s7 2 8 7',
+  chat: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
+  bell: 'M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4',
+  shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5',
+  pin: 'M12 21s-7-6-7-12a7 7 0 0114 0c0 6-7 12-7 12zM12 6.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3',
+  exit: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  cross: 'M6 6l12 12M18 6L6 18',
+  // Une icône par catégorie d'objet
+  Portefeuille: 'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 7l12-3v3M21 11h-5a2 2 0 000 5h5',
+  Clés: 'M8 11a4 4 0 100 8 4 4 0 000-8zM11 12l8-8M16 7l3 3M14 9l2 2',
+  Électronique: 'M7 3h10v18H7zM11 18h2',
+  Documents: 'M3 6h18v13H3zM7 10a1.5 1.5 0 103 0 1.5 1.5 0 10-3 0M6 16c.5-2 4.5-2 5 0M14 10h4M14 14h4',
+  Vêtements: 'M8 4L3 8l2 4 2-1v9h10v-9l2 1 2-4-5-4c-1 3-7 3-8 0z',
+  Accessoires: 'M5 9h14l1 11H4zM8 9V7a4 4 0 018 0v2',
+  Autre: 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9',
+};

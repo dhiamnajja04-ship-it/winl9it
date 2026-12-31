@@ -5,15 +5,21 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "token": "node scripts/token.js"
   },
   "author": "Dhia Eddine Mnajja",
   "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "consul": "^2.0.1",
     "dotenv": "^16.6.1",
     "express": "^4.22.3",
-    "http-proxy-middleware": "^2.0.12"
+    "express-rate-limit": "^7.5.1",
+    "http-proxy-middleware": "^2.0.12",
+    "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

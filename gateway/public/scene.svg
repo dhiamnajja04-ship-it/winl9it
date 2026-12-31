@@ -1,0 +1,30 @@
+<!-- Illustration de l'accueil : un objet perdu (corail) et un objet retrouvé (vert), réunis par WinL9it -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 250" font-family="Inter, Segoe UI, sans-serif">
+<path d="M120 212Q160 246 230 246" fill="none" stroke="#ff7a5c" stroke-width="4" stroke-linecap="round"/>
+<path d="M230 246Q300 246 340 212" fill="none" stroke="#4fd6bc" stroke-width="4" stroke-linecap="round"/>
+<g transform="translate(14) rotate(-6 85 90)">
+<rect x="10" y="22" width="150" height="150" rx="16" fill="#fff"/>
+<rect x="22" y="34" width="126" height="84" rx="9" fill="#f3e2d3"/>
+<path d="M45 57l58-13a6 6 0 018 6v7z" fill="#5d3115"/>
+<rect x="42" y="55" width="86" height="50" rx="8" fill="#8f5228"/>
+<path d="M42 92h86v5a8 8 0 01-8 8H50a8 8 0 01-8-8z" fill="#7a4320"/>
+<rect x="102" y="70" width="30" height="19" rx="9" fill="#5d3115"/>
+<circle cx="112" cy="79.500" r="3.500" fill="#f0c98f"/>
+<text x="24" y="142" font-size="15" font-weight="700" fill="#b8361b">Perdu</text>
+<text x="24" y="160" font-size="13" fill="#53607a">18 déc., bloc C</text>
+</g>
+<g transform="translate(276) rotate(6 85 90)">
+<rect x="10" y="22" width="150" height="150" rx="16" fill="#fff"/>
+<rect x="22" y="34" width="126" height="84" rx="9" fill="#f3e2d3"/>
+<path d="M45 57l58-13a6 6 0 018 6v7z" fill="#5d3115"/>
+<rect x="42" y="55" width="86" height="50" rx="8" fill="#8f5228"/>
+<path d="M42 92h86v5a8 8 0 01-8 8H50a8 8 0 01-8-8z" fill="#7a4320"/>
+<rect x="102" y="70" width="30" height="19" rx="9" fill="#5d3115"/>
+<circle cx="112" cy="79.500" r="3.500" fill="#f0c98f"/>
+<text x="24" y="142" font-size="15" font-weight="700" fill="#0a7665">Retrouvé</text>
+<text x="24" y="160" font-size="13" fill="#53607a">19 déc., entrée</text>
+</g>
+<path d="M230 176s-44-41-44-79a44 44 0 0188 0c0 38-44 79-44 79z" fill="#fff"/>
+<circle cx="230" cy="97" r="28" fill="#12a58c"/>
+<path d="M217 98l9 9 18-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

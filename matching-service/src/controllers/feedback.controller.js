@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Match = require('../models/Match');
 const MatchFeedback = require('../models/MatchFeedback');
 const { archivePostsOfMatches } = require('../utils/postSync');
+const { canManage, forbidden } = require('../utils/permissions');
 
 const ALLOWED = ['matchId', 'userId', 'isCorrect', 'rating', 'comment'];
 const pick = (body) =>
@@ -44,6 +45,23 @@ async function statsForMatch(matchId) {
   return summarize(s);
 }
 
+/**
+ * Règle métier : dès 3 avis, si moins de 50 % sont positifs, la proposition est rejetée
+ * (et ses publications archivées). Appelée après chaque création, modification ou suppression
+ * d'un avis : changer un avis peut faire passer la précision sous le seuil.
+ */
+async function applyAutoReject(match) {
+  const stats = await statsForMatch(match._id);
+  let autoRejected = false;
+  if (match.status === 'PROPOSÉ' && stats.total >= MIN_FEEDBACKS && stats.tauxPrecision < MIN_PRECISION) {
+    match.setStatus('REJETÉ', `Rejet automatique : ${stats.tauxPrecision} % d'avis positifs sur ${stats.total}`);
+    await match.save();
+    await archivePostsOfMatches([match._id], 'Correspondance rejetée par les avis');
+    autoRejected = true;
+  }
+  return { stats, autoRejected };
+}
+
 /** POST /api/feedbacks */
 exports.createFeedback = async (req, res, next) => {
   try {
@@ -65,14 +83,7 @@ exports.createFeedback = async (req, res, next) => {
     const feedback = await MatchFeedback.create(data);
 
     // Règle métier : trop d'avis négatifs → la proposition est rejetée automatiquement
-    const stats = await statsForMatch(match._id);
-    let autoRejected = false;
-    if (match.status === 'PROPOSÉ' && stats.total >= MIN_FEEDBACKS && stats.tauxPrecision < MIN_PRECISION) {
-      match.setStatus('REJETÉ', `Rejet automatique : ${stats.tauxPrecision} % d'avis positifs sur ${stats.total}`);
-      await match.save();
-      await archivePostsOfMatches([match._id], 'Correspondance rejetée par les avis');
-      autoRejected = true;
-    }
+    const { stats, autoRejected } = await applyAutoReject(match);
 
     res.status(201).json({
       success: true,
@@ -108,9 +119,13 @@ exports.getFeedbackById = async (req, res, next) => {
   }
 };
 
-/** PUT /api/feedbacks/:id */
+/** PUT /api/feedbacks/:id — réservé à l'auteur, MODERATOR, ADMIN (derrière la gateway) */
 exports.updateFeedback = async (req, res, next) => {
   try {
+    const existing = await MatchFeedback.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
+    if (!canManage(req, existing.userId)) return forbidden(res);
+
     const data = pick(req.body);
     delete data.matchId; // un feedback reste attaché à sa correspondance
     delete data.userId;  // ... et à son auteur
@@ -119,18 +134,41 @@ exports.updateFeedback = async (req, res, next) => {
       runValidators: true,
     });
     if (!feedback) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
-    res.json({ success: true, message: 'Feedback modifié', data: feedback });
+
+    // L'avis a pu passer de positif à négatif : on réévalue le rejet automatique
+    const match = await Match.findById(feedback.matchId);
+    const { stats, autoRejected } = match ? await applyAutoReject(match) : {};
+    res.json({
+      success: true,
+      message: autoRejected ? 'Feedback modifié — correspondance rejetée automatiquement' : 'Feedback modifié',
+      data: feedback,
+      matchStatus: match && match.status,
+      stats,
+    });
   } catch (err) {
     next(err);
   }
 };
 
-/** DELETE /api/feedbacks/:id */
+/** DELETE /api/feedbacks/:id — réservé à l'auteur, MODERATOR, ADMIN (derrière la gateway) */
 exports.deleteFeedback = async (req, res, next) => {
   try {
+    const existing = await MatchFeedback.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
+    if (!canManage(req, existing.userId)) return forbidden(res);
+
     const feedback = await MatchFeedback.findByIdAndDelete(req.params.id);
     if (!feedback) return res.status(404).json({ success: false, message: 'Feedback introuvable' });
-    res.json({ success: true, message: 'Feedback supprimé', data: { id: feedback._id } });
+
+    // Supprimer un avis positif peut faire passer la précision sous le seuil
+    const match = await Match.findById(feedback.matchId);
+    const { autoRejected } = match ? await applyAutoReject(match) : {};
+    res.json({
+      success: true,
+      message: autoRejected ? 'Feedback supprimé — correspondance rejetée automatiquement' : 'Feedback supprimé',
+      data: { id: feedback._id },
+      matchStatus: match && match.status,
+    });
   } catch (err) {
     next(err);
   }
