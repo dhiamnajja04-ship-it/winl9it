@@ -1,14 +1,9 @@
-# « slim » et non « alpine » : la bibliothèque d'IA (onnxruntime) a besoin de glibc
-FROM node:22-slim
+FROM node:22-alpine
 WORKDIR /app
-# Pas de fichiers pour carte graphique NVIDIA : le modèle tourne sur le processeur
-ENV ONNXRUNTIME_NODE_INSTALL=skip
 
 # Dépendances d'abord : cette couche est réutilisée tant que package*.json ne change pas
 COPY package*.json ./
-# puis on retire les fichiers d'onnxruntime prévus pour Windows et macOS (plus de 200 Mo inutiles ici)
-RUN npm ci --omit=dev \
- && rm -rf node_modules/onnxruntime-node/bin/napi-v*/win32 node_modules/onnxruntime-node/bin/napi-v*/darwin
+RUN npm ci --omit=dev
 
 COPY . .
 ENV NODE_ENV=production

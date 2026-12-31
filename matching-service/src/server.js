@@ -6,7 +6,6 @@ const { register, deregister } = require('./config/consul');
 const rabbitmq = require('./config/rabbitmq');
 const { handleMessage, ROUTING_KEYS } = require('./messaging/dispatch');
 const outbox = require('./messaging/outbox');
-const semantic = require('./utils/semantic');
 
 const PORT = Number(process.env.PORT || 3004);
 
@@ -18,7 +17,6 @@ connectDB()
       console.log(`🖥️  Interface : http://localhost:${PORT}`);
       console.log(`📘 Swagger   : http://localhost:${PORT}/api-docs`);
       await register(PORT);
-      semantic.start(); // charge l'IA en arrière-plan si AI_MATCHING=on (sans bloquer le démarrage)
       // Événements des autres services (objets publiés, supprimés…) : le service démarre même si RabbitMQ est éteint
       // À chaque connexion, la boîte d'envoi (match.created) se vide
       await rabbitmq.start(handleMessage, { keys: ROUTING_KEYS, whenConnected: outbox.flush });

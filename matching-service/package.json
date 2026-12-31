@@ -8,9 +8,7 @@
     "dev": "nodemon src/server.js",
     "seed": "node scripts/seed.js",
     "check-db": "node scripts/check-db.js",
-    "simulate": "node scripts/simulate-items.js",
-    "ia:telecharger": "node scripts/telecharger-ia.js",
-    "ia:mesure": "node scripts/mesure-ia.js"
+    "simulate": "node scripts/simulate-items.js"
   },
   "author": "Dhia Eddine Mnajja",
   "license": "ISC",
@@ -28,8 +26,5 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.4"
-  },
-  "optionalDependencies": {
-    "@huggingface/transformers": "4.4.0"
   }
 }

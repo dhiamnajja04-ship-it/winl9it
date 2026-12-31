@@ -90,12 +90,6 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:?RABBITMQ_USER manquant dans .env}
       RABBITMQ_PASS: ${RABBITMQ_PASS:?RABBITMQ_PASS manquant dans .env}
       MATCH_THRESHOLD: 50
-      # IA (sens des descriptions) : éteinte par défaut ; AI_MATCHING=on dans .env pour l'activer
-      AI_MATCHING: ${AI_MATCHING:-off}
-      AI_MIN_SIMILARITY: ${AI_MIN_SIMILARITY:-60}
-      AI_CACHE_DIR: /modeles
-    volumes:
-      - ia_modeles:/modeles          # modèle téléchargé une fois, gardé ici : pas besoin d'internet ensuite
     # Pas de depends_on rabbitmq : le service démarre même si RabbitMQ est éteint, et se connecte dès qu'il revient
     # Pas de « ports » : on passe par la gateway. Sans port fixe côté PC,
     # on peut lancer plusieurs instances (--scale matching-service=2)
@@ -242,7 +236,6 @@ volumes:
   mongo_matching_data:
   mongo_data:
   rabbitmq_data:
-  ia_modeles:
 
 networks:
   micro-net:

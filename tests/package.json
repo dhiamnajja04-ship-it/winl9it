@@ -6,7 +6,6 @@
   "scripts": {
     "all": "node run-all.js",
     "all:3004": "node run-all.js --3004",
-    "ia": "node --test ia/semantic.test.js",
     "interface": "node interface/interface.test.js"
   },
   "devDependencies": {

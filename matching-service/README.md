@@ -121,8 +121,6 @@ SERVICE_ADDRESS=127.0.0.1
 RABBITMQ_USER=winl9it
 RABBITMQ_PASS=<mot de passe généré, jamais commité>
 MATCH_THRESHOLD=50
-AI_MATCHING=off
-AI_MIN_SIMILARITY=60
 ```
 
 Le service construit l'adresse `amqp://RABBITMQ_USER:RABBITMQ_PASS@localhost:5672` (ou utilise `RABBITMQ_URL`
@@ -202,29 +200,6 @@ Lost Item ──lost-item.created──┐                                ┌─
 Found Item ─found-item.created─┘        (topic, durable)          (durable, partagée)        └──► Match PROPOSÉ si score ≥ MATCH_THRESHOLD
 ```
 
-### IA : comparer le sens des descriptions
-
-« Portefeuille en cuir marron » et « Porte-monnaie brun » n'ont aucun mot commun. Avec l'IA, un petit modèle
-multilingue transforme chaque description en une liste de nombres ; deux textes de sens proche donnent deux listes
-proches (similarité cosinus). `descriptionScore` prend alors le meilleur entre les mots communs et le sens. Les autres
-critères et les poids ne changent pas. Code : `src/utils/semantic.js`.
-
-- **Éteinte par défaut** (`AI_MATCHING=off`) : mêmes règles qu'avant, rien n'est chargé.
-- **Tout reste sur la machine** : aucune clé, aucune annonce envoyée. Le modèle est téléchargé une fois dans le volume
-  `ia_modeles`, puis relu sans internet.
-- **Modèle absent ou en erreur** : le service continue avec les mots communs ; `/health` affiche `"ia": "indisponible"`.
-- **L'IA propose, le modérateur décide** : elle ne confirme et n'approuve jamais rien.
-
-```bash
-# à la racine du projet, une seule fois, avec internet :
-docker compose run --rm --no-deps matching-service npm run ia:telecharger
-# mesure sur 10 paires (5 vraies, 5 fausses) : ancien score, sens, nouveau score, minimum conseillé
-docker compose run --rm --no-deps matching-service npm run ia:mesure
-# puis dans .env : AI_MATCHING=on et AI_MIN_SIMILARITY=<valeur conseillée>, et : docker compose up -d matching-service
-```
-
-Bibliothèque `@huggingface/transformers` 4.4.0 (licence Apache 2.0), modèle `Xenova/paraphrase-multilingual-MiniLM-L12-v2`.
-
 ### Format des messages (pour Feres — Lost Item Service, et Aymen — Found Item Service)
 
 | | |
@@ -294,7 +269,6 @@ sont lus dans les copies reçues (`Item`) ; si aucun n'est connu, rien n'est pub
 | **Copie minimale** de chaque objet | collection `items` (`type` LOST / FOUND + champs du message) ; on ne lit jamais la base des autres services |
 | **Comparaison** | avec les objets de l'**autre type** et de la **même catégorie**, avec le calcul existant (`computeCriteria` + `computeScore`, comme `POST /api/matches/auto`) |
 | **Création** | correspondance `PROPOSÉ` si score ≥ `MATCH_THRESHOLD` (50) **et au moins un mot commun** dans les descriptions (la catégorie, toujours identique ici, donne 30 points : sans cette règle, deux objets sans rapport mais proches dans le temps et l'espace dépassaient 50), historique « Création automatique (RabbitMQ, …) » ; pas de proposition sur un objet déjà confirmé ailleurs |
-| **IA active** | un sens assez proche remplace le mot commun (voir « IA » plus bas) ; éteinte ou en panne, la règle du mot commun reste |
 | **Message reçu deux fois** | aucun doublon : index unique sur la copie (`type` + `itemId`) et sur la paire (`lostItemId` + `foundItemId`) |
 | **Message invalide** | déposé dans la file `matching-service.items.errors` avec la raison (en-tête `x-error`), sans bloquer les suivants |
 | **Accusé de réception** | `ack` seulement après le traitement : si une instance s'arrête avant, RabbitMQ redonne le message |

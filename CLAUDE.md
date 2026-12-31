@@ -64,13 +64,13 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 7 | Compose final, parcours complet (58), tous les tests (982 via 3000 ; 172 + 58 sur 3004 ; 429, 503 ; RabbitMQ 41 ; Edge 24), sauvegarde + nettoyage, démo, README, fiches | ✅ |
 | 7 bis | Clone propre de `b0b2f87` en suivant le README : 982 assertions, 0 échec ; Edge 24/24 | ✅ |
 | 8 | Revue de sécurité, 8 points (un test avant chaque correction, un commit par point) : 1372 assertions, 0 échec ; Edge 26/26 ; 429, connexions ratées, 503 | ✅ |
-| 9 | Ajouts (rendez-vous, discussion, nouvelle interface, IA) : patch `ajouts-complets.patch` appliqué ; IA éteinte : 1169 assertions, 0 échec ; Edge 26/26 ; `npm run ia` 6/6 ; contrôle interface 6/6 | ✅ |
-| 10 | IA : modèle téléchargé (volume `ia_modeles`) ; `ia:mesure` : sans IA 5/10, avec IA 9/10 (minimum 60) mais aucun minimum ne sépare les 10 paires (vraie la plus basse 37, fausse la plus haute 57) → **`AI_MATCHING=off`** | ✅ éteinte |
+| 9 | Ajouts (rendez-vous, discussion, nouvelle interface) : patch `ajouts-complets.patch` appliqué : 1169 assertions, 0 échec ; Edge 26/26 ; contrôle interface 6/6 | ✅ |
+| 10 | IA **supprimée** (décision de Dhia, 31/12) : mesurée à 9/10 sur 10 paires, aucun minimum ne les séparait ; allumée à 60, elle changeait des scores attendus (3 échecs Matching). Le score reste celui des mots communs | ✅ |
 
 Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
 Tous les tests : `cd tests && npm install && npm run all` (10 collections + script des chemins « \ » : 1169 assertions via 3000 ;
-`npm run all:3004` ajoute Matching 172 et Revue 103 sur 3004 seul : 1444) puis `npm run interface` (Edge, 26), `npm run ia` (6)
+`npm run all:3004` ajoute Matching 172 et Revue 103 sur 3004 seul : 1444) puis `npm run interface` (Edge, 26)
 et, depuis la racine, `node --test tests/controle/interface.test.js` (6).
 Tests à garder verts : User (161), Lost Item (126), Found Item (143), Verification (153), Rendez-vous et discussion (72),
 Notification (75), via 3000, depuis la racine ;
@@ -94,8 +94,7 @@ les points demandés ; le point 4 est testé dans Edge, `tests/interface/interfa
 
 ## Reprendre ici : ce qui reste
 
-**IA (faite le 31/12, restée éteinte)** : pour refaire la mesure, à la racine, `docker compose run --rm --no-deps matching-service npm run ia:telecharger`, puis
-`… npm run ia:mesure` ; si un minimum est conseillé : `AI_MATCHING=on` et `AI_MIN_SIMILARITY=<valeur>` dans le `.env` racine,
-relancer matching-service, `/health` doit afficher `"ia":"prête"`, relancer `npm run all`. Mesure mauvaise ou test rouge :
-`AI_MATCHING=off`. Demander avant `node demo/seed-demo.js --reset`. Pas de pull request sans accord.
+Demander avant `node demo/seed-demo.js --reset`. Le site de démo peut être rempli avec 16 annonces photo
+(`node "$HOME\Downloads\winl9it-photos\remplir-site.js"`, hors dépôt) : les retirer (`--retirer`) avant de lancer les tests,
+les remettre après.
 Le test Edge du point 4 clique le bouton « Annuler » de la fenêtre `ask()` (plus de `prompt()` natif depuis les ajouts).

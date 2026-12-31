@@ -18,7 +18,6 @@ sans créer de compte. Les tests d'inscription et de connexion utilisent de vrai
 
 ```bash
 npm run all          # les 10 collections et le script des chemins avec « \ », via http://localhost:3000, puis un tableau
-npm run ia           # règles autour de l'IA du Matching Service, avec un faux modèle (sans Docker)
 npm run interface    # le parcours complet dans Microsoft Edge (captures dans interface/captures/)
 ```
 
@@ -41,7 +40,6 @@ gateway` (les compteurs sont en mémoire), ou monter `LOGIN_LIMIT_MAX` dans `gat
 | **Parcours complet** | [`parcours/`](parcours/) | 58 |
 | Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 26 vérifications (dont « Annuler » n'envoie rien) |
 | Interface sans navigateur | [`controle/interface.test.js`](controle/interface.test.js) (`node --test`, depuis la racine) | 6 tests |
-| IA du Matching Service (faux modèle) | [`ia/semantic.test.js`](ia/semantic.test.js) (`npm run ia`) | 6 tests |
 
 Une seule collection : `npx newman run <collection> -g gateway/postman/tokens.postman_globals.json` **depuis la racine**
 (les photos de test sont dans [`files/`](files/) : `photo.jpg`, `photo.png`, `faux.jpg` → 415, `trop-gros.jpg` → 413).
