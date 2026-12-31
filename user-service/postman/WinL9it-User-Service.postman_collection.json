@@ -1954,6 +1954,65 @@
           }
         },
         {
+          "name": "… même avec son id en MAJUSCULES → 409",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('adminIdUpper', String(pm.collectionVariables.get('adminId')).toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Message : « supprimer votre propre compte »\", () => pm.expect(pm.response.json().message).to.include(\"supprimer votre propre compte\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{adminIdUpper}}"
+          }
+        },
+        {
+          "name": "Le compte du nouvel ADMIN existe toujours → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "pm.test('Même compte', () => pm.expect(pm.response.json().data._id).to.eql(pm.collectionVariables.get('adminId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{adminId}}"
+          }
+        },
+        {
           "name": "Le nouvel ADMIN gère les autres → 200",
           "event": [
             {

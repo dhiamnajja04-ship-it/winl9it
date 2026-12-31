@@ -40,6 +40,8 @@ Via la gateway (http://localhost:3000) : `/api/auth` est **public** ; `/api/user
 | POST / PUT / DELETE | `/api/roles`, `/api/roles/:id` | ADMIN | `{ name, description, level }` |
 
 Un ADMIN ne peut ni changer son propre rôle, ni se désactiver, ni se supprimer (`409`) : il ne perd pas ses droits par erreur.
+La comparaison se fait sur l'id du compte trouvé, pas sur le texte de l'URL : son id écrit en MAJUSCULES
+(MongoDB le lit comme le même id) donne aussi `409`.
 
 **Sécurité** : même message pour un email inconnu et un mauvais mot de passe (on ne révèle pas quels comptes
 existent) · `email` / `password` doivent être du texte (un `{ "$ne": null }` serait une injection MongoDB → `400`) ·
@@ -77,9 +79,9 @@ cd gateway && npm install && npm run token -- --postman && cd ..
 npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
 ```
 
-→ 84 requêtes, **157 assertions** : inscription (toujours USER, 409, 400), connexion (token `{ sub, role, exp }`, 401,
+→ 86 requêtes, **161 assertions** : inscription (toujours USER, 409, 400), connexion (token `{ sub, role, exp }`, 401,
 injection), accès gateway (401 sans token même en lecture, faux `X-User-Id` ignoré, token reconnu par le Matching
-Service : avis au nom du USER, création de correspondance `403`), profil, gestion ADMIN, rôles.
+Service : avis au nom du USER, création de correspondance `403`), profil, gestion ADMIN (dont l'auto-suppression avec l'id en MAJUSCULES → `409`), rôles.
 
 ## Variables (`.env`)
 

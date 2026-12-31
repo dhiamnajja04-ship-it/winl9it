@@ -122,7 +122,7 @@ npm run interface                                   # le parcours complet dans M
 
 | Test | Assertions |
 |---|---|
-| User Service | 157 |
+| User Service | 161 |
 | Lost Item Service | 126 |
 | Found Item Service | 143 |
 | Verification Service | 153 |

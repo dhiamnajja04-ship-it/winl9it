@@ -148,11 +148,14 @@ exports.updateUser = async (req, res, next) => {
 /** DELETE /api/users/:id */
 exports.deleteUser = async (req, res, next) => {
   try {
-    if (req.params.id === req.user.id) {
+    const user = await User.findById(req.params.id);
+    if (!user) return notFound(res);
+    // On compare l'id du compte trouvé (toujours en minuscules), pas le texte de l'URL :
+    // MongoDB lit « 6B36… » et « 6b36… » comme le même id, un ADMIN ne doit pas se supprimer ainsi
+    if (String(user._id) === req.user.id) {
       return res.status(409).json({ success: false, message: 'Vous ne pouvez pas supprimer votre propre compte' });
     }
-    const user = await User.findByIdAndDelete(req.params.id);
-    if (!user) return notFound(res);
+    await user.deleteOne();
     res.json({ success: true, message: 'Utilisateur supprimé', data: user });
   } catch (err) {
     next(err);

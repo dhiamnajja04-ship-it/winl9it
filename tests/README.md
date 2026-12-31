@@ -27,7 +27,7 @@ gateway` (les compteurs sont en mémoire), ou monter `LOGIN_LIMIT_MAX` dans `gat
 
 | Collection | Fichier | Assertions |
 |---|---|---|
-| User Service | `user-service/postman/` | 157 |
+| User Service | `user-service/postman/` | 161 |
 | Lost Item Service | `lost-item-service/postman/` | 126 |
 | Found Item Service | `found-item-service/postman/` | 143 |
 | Verification Service | `verification-service/postman/` | 153 |
