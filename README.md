@@ -53,7 +53,7 @@ Documents : [contrats entre services](docs/CONTRATS.md) (routes, champs, rôles,
 
 | Événement | Publié par | Effet |
 |---|---|---|
-| `lost-item.created` / `found-item.created` | Lost / Found Item | le Matching Service compare et crée les correspondances `PROPOSÉ` (score ≥ 50 et au moins un mot commun) |
+| `lost-item.created` / `found-item.created` | Lost / Found Item | le Matching Service compare et crée les correspondances `PROPOSÉ` (score ≥ 50 et au moins un mot commun, ou un sens proche si l'IA est active) |
 | `lost-item.deleted` / `found-item.deleted` | Lost / Found Item | le Matching Service oublie l'annonce et rejette ses propositions |
 | `match.created` | Matching | notification « Correspondance trouvée » aux deux auteurs |
 | `verification.approved` | Verification | correspondance `CONFIRMÉ` ; notification « Demande approuvée » |
@@ -126,6 +126,7 @@ npm run interface                                   # le parcours complet dans M
 | Lost Item Service | 126 |
 | Found Item Service | 143 |
 | Verification Service | 153 |
+| Rendez-vous et discussion | 72 |
 | Notification Service | 75 |
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
 | Corrections de la revue de code (via 3000, et sur 3004 seul) | 103 |
@@ -133,6 +134,7 @@ npm run interface                                   # le parcours complet dans M
 | Chemins avec « \ » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
 | Interface dans Edge | 26 vérifications |
+| Interface sans navigateur · IA (faux modèle) | 6 tests · 6 tests |
 
 ## User Service — Adem Nekaies
 

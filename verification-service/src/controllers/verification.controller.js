@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
 const VerificationRequest = require('../models/VerificationRequest');
 const VerificationStatus = require('../models/VerificationStatus');
+const ReturnMessage = require('../models/ReturnMessage');
 const outbox = require('../messaging/outbox');
 const { ROUTING_KEYS, statusEvent } = require('../messaging/events');
 const { canManage } = require('../middlewares/identity');
 const { getJson } = require('../utils/services');
+const { readMeeting, fetchFinderId } = require('../utils/meeting');
 const { STATUSES, TRANSITIONS, ACTIVE, canTransition } = require('../utils/workflow');
 
 const isModerator = (user) => ['MODERATOR', 'ADMIN'].includes(user.role);
@@ -81,6 +83,7 @@ exports.create = async (req, res, next) => {
       foundItemId: match.foundItemId,
       requesterId: req.user.id,
       proof,
+      finderId: await fetchFinderId(match.foundItemId, req.user.id), // pour le rendez-vous et la discussion
     });
     await addHistory(request, null, req.user, 'Demande créée');
     res.status(201).json({ success: true, message: 'Demande envoyée : un modérateur va la vérifier', data: request });
@@ -136,6 +139,7 @@ exports.remove = async (req, res, next) => {
       if (request.status !== 'EN_ATTENTE') return fail(res, 409, `Demande ${request.status} : elle ne peut plus être supprimée`);
     }
     await VerificationStatus.deleteMany({ requestId: request._id });
+    await ReturnMessage.deleteMany({ requestId: request._id });
     await request.deleteOne();
     res.json({ success: true, message: 'Demande supprimée', data: request });
   } catch (err) {
@@ -143,7 +147,10 @@ exports.remove = async (req, res, next) => {
   }
 };
 
-/** PATCH /api/verifications/:id/status — { status, comment } : décision d'un MODERATOR ou d'un ADMIN */
+/**
+ * PATCH /api/verifications/:id/status — { status, comment } : décision d'un MODERATOR ou d'un ADMIN.
+ * Avec APPROUVÉE : { returnPlace, returnAt } en plus, le lieu et la date du rendez-vous de remise.
+ */
 exports.changeStatus = async (req, res, next) => {
   try {
     const { status, comment } = req.body || {};
@@ -157,19 +164,27 @@ exports.changeStatus = async (req, res, next) => {
         (allowed.length ? ` (autorisé : ${allowed.join(', ')})` : ` (${request.status} est un état final)`));
     }
     const text = typeof comment === 'string' ? comment.trim() : '';
-    if (status === 'REFUSÉE' && text.length < 3) return fail(res, 400, 'La raison du refus est obligatoire (comment)');
     // Vérifié AVANT d'enregistrer : sinon la décision serait gardée, puis l'historique refusé (400) et l'événement jamais envoyé
     if (text.length > COMMENT_MAX) return fail(res, 400, `Commentaire : ${COMMENT_MAX} caractères maximum`);
+    if (status === 'REFUSÉE' && text.length < 3) return fail(res, 400, 'La raison du refus est obligatoire (comment)');
+    let meeting = {}; // lieu et date de la remise (APPROUVÉE)
+    if (status === 'APPROUVÉE') {
+      const { error: invalid, ...values } = readMeeting(req.body);
+      if (invalid) return fail(res, 400, invalid);
+      meeting = values;
+    }
     if (status === 'APPROUVÉE' || status === 'RESTITUÉE') {
       // La correspondance a pu être rejetée ou supprimée depuis la demande : on la redemande au Matching Service.
       // Remettre l'objet demande une correspondance CONFIRMÉ (l'approbation l'a confirmée, par RabbitMQ)
       const { error } = await fetchMatch(request.matchId, status === 'RESTITUÉE' ? ['CONFIRMÉ'] : undefined);
       if (error) return fail(res, ...error);
     }
+    // Ancienne demande, ou Found Item Service éteint à la création : on cherche maintenant qui a trouvé l'objet
+    if (status === 'APPROUVÉE' && !request.finderId) meeting.finderId = await fetchFinderId(request.foundItemId, request.requesterId);
 
     const change = status === 'RESTITUÉE'
       ? { status, returnedAt: new Date() }
-      : { status, decidedBy: req.user.id, decisionComment: text || null, decidedAt: new Date() };
+      : { status, decidedBy: req.user.id, decisionComment: text || null, decidedAt: new Date(), ...meeting };
     // « Si le statut n'a pas changé entre-temps » : deux modérateurs en même temps → un seul gagne, un seul message part
     const previous = request.status;
     const updated = await VerificationRequest.findOneAndUpdate({ _id: request._id, status: previous }, { $set: change }, { new: true });

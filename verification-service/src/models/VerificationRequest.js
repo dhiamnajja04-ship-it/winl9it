@@ -24,6 +24,10 @@ const requestSchema = new mongoose.Schema(
     decisionComment: { type: String, trim: true, maxlength: 500, default: null },
     decidedAt: { type: Date, default: null },
     returnedAt: { type: Date, default: null }, // objet remis au propriétaire
+    // Remise de l'objet (champs facultatifs : absents sur les anciennes demandes)
+    finderId: { type: String, default: null }, // auteur de l'annonce retrouvée (Found Item Service)
+    returnPlace: { type: String, trim: true, maxlength: 100, default: null }, // lieu du rendez-vous
+    returnAt: { type: Date, default: null }, // date et heure du rendez-vous
   },
   { timestamps: true, toJSON: { versionKey: false } }
 );
@@ -32,5 +36,6 @@ const requestSchema = new mongoose.Schema(
 // au même instant) : index unique « partiel », qui ne compte que les demandes EN_ATTENTE ou APPROUVÉE
 requestSchema.index({ matchId: 1 }, { unique: true, partialFilterExpression: { status: { $in: ACTIVE } } });
 requestSchema.index({ requesterId: 1, createdAt: -1 });
+requestSchema.index({ finderId: 1, status: 1 }); // conversations de la personne qui a trouvé l'objet
 
 module.exports = mongoose.model('VerificationRequest', requestSchema);

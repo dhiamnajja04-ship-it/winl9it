@@ -6,9 +6,14 @@
 // Mots sans valeur pour comparer deux descriptions
 const STOPWORDS = new Set((
   'le la les un une des de du d l a au aux et ou avec sans pour par sur sous dans en est sont ' +
-  'son sa ses mon ma mes ton ta tes ce cet cette ces qui que quoi il elle je on y ' +
+  'son sa ses mon ma mes ton ta tes ce cet cette ces qui que quoi il elle je j ai on y ' +
   'perdu perdue perdus trouve trouvee trouves objet pres vers'
 ).split(' '));
+
+/** Enlève la marque du pluriel : « clés » et « clé » comptent comme le même mot (« bus », « gps » : trop courts, gardés) */
+function singular(word) {
+  return word.length > 3 ? word.replace(/[sx]$/, '') : word;
+}
 
 /** Découpe un texte en mots significatifs (minuscules, sans accents, sans mots vides) */
 function tokenize(text = '') {
@@ -18,6 +23,7 @@ function tokenize(text = '') {
       .toLowerCase()
       .split(/[^a-z0-9]+/)
       .filter((w) => w && !STOPWORDS.has(w))
+      .map(singular)
   );
 }
 

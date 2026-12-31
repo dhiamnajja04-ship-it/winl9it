@@ -13,6 +13,7 @@ const errorHandler = require('./middlewares/errorHandler');
 const gatewayIdentity = require('./middlewares/gatewayIdentity');
 const rabbitmq = require('./config/rabbitmq');
 const outbox = require('./messaging/outbox');
+const semantic = require('./utils/semantic');
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.get('/health', async (req, res) => {
     status: up ? 'UP' : 'DOWN',
     rabbitmq: rabbitmq.status(), // information seulement : le code (200 / 503) ne dépend que de MongoDB
     messagesEnAttente: up ? await outbox.pendingCount().catch(() => null) : null, // boîte d'envoi (match.created)
+    ia: semantic.state(), // éteinte, chargement, prête ou indisponible (information seulement)
     timestamp: new Date().toISOString(),
   });
 });

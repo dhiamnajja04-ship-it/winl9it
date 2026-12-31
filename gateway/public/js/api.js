@@ -54,6 +54,8 @@ export const session = {
 export class ApiError extends Error {
   constructor(status, body) {
     const details = Array.isArray(body.errors) ? ` (${body.errors.join(', ')})` : '';
+    // Service arrêté : une phrase claire à la place de « ECONNREFUSED » (le détail reste dans l'onglet Réseau)
+    if ([502, 503, 504].includes(status)) body = { message: `Ce service est indisponible pour le moment. Réessayez dans un instant (erreur ${status}).` };
     super((body.message || `Erreur ${status}`) + details);
     this.status = status;
   }
@@ -73,7 +75,9 @@ export async function api(method, path, body, { form } = {}) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(path, { method, headers, body: payload });
+  // fetch échoue seulement si la gateway est injoignable ; sans ce catch, le message serait en anglais
+  const res = await fetch(path, { method, headers, body: payload })
+    .catch(() => { throw new Error('Connexion au site impossible. Vérifiez votre réseau, puis réessayez.'); });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && token) {
     // Token refusé (expiré, ou secret changé) : on se déconnecte proprement

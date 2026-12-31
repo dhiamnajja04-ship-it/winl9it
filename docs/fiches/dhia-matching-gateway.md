@@ -9,6 +9,7 @@ trouve le bon service grâce à Consul.
 
 | Fichier | Ce qu'il fait |
 |---|---|
+| `matching-service/src/utils/semantic.js` | IA (éteinte par défaut) : compare le sens des descriptions, sur la machine, sans internet |
 | `matching-service/src/utils/similarity.js` · `scoring.js` | Critères (mots communs, distance GPS, écart de dates) et score pondéré |
 | `matching-service/src/messaging/dispatch.js` | Clé de routage → traitement (annonce créée / supprimée, demande approuvée / objet remis) |
 | `matching-service/src/messaging/itemEvents.js` | Copie de l'annonce, comparaison, correspondances, `match.created` |

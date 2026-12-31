@@ -10,8 +10,10 @@ puis approuve ou refuse. Par RabbitMQ, la décision se propage aux autres servic
 
 | Entité | Champs | Règles |
 |---|---|---|
-| **VerificationRequest** | `matchId`, `lostItemId`, `foundItemId`, `requesterId`, `proof`, `status`, `decidedBy`, `decisionComment`, `decidedAt`, `returnedAt` | Demandeur = **auteur de l'objet perdu** · correspondance `PROPOSÉ` ou `CONFIRMÉ` · preuve de 10 à 1000 caractères · **une seule demande active** par correspondance (index unique partiel : même deux demandes au même instant) |
+| **VerificationRequest** | `matchId`, `lostItemId`, `foundItemId`, `requesterId`, `proof`, `status`, `decidedBy`, `decisionComment`, `decidedAt`, `returnedAt`, `finderId`, `returnPlace`, `returnAt` | Demandeur = **auteur de l'objet perdu** · correspondance `PROPOSÉ` ou `CONFIRMÉ` · preuve de 10 à 1000 caractères · **une seule demande active** par correspondance (index unique partiel : même deux demandes au même instant) |
 | **VerificationStatus** | `requestId`, `from`, `to`, `by`, `role`, `comment` | Historique : une ligne par changement (qui, quand, pourquoi) |
+| **ReturnMessage** | `requestId`, `authorId`, `text`, `readAt` | Un message de la discussion · 1 à 500 caractères |
+| **Presence** | `userId`, `lastSeenAt` | Dernière connexion, une ligne par utilisateur · « en ligne » = moins de 45 s |
 
 **Statuts** :
 
@@ -37,6 +39,7 @@ EN_ATTENTE ──► APPROUVÉE ──► RESTITUÉE (objet remis)
 |---|---|
 | matching-service `GET /api/matches/:id` | la correspondance existe, son statut, ses `lostItemId` / `foundItemId` |
 | lost-item-service `GET /api/lost-items/:id` | le demandeur est bien l'auteur de l'objet perdu, l'objet n'est pas déjà restitué |
+| found-item-service `GET /api/found-items/:id` | qui a trouvé l'objet (`finderId`) ; s'il ne répond pas, la demande continue |
 
 Service appelé indisponible → `503` (« Vérification impossible pour le moment »).
 
@@ -63,8 +66,18 @@ Via la gateway : **token obligatoire, même pour lire**.
 | GET | `/api/verifications/:id` | demandeur, MOD, ADMIN | Détail |
 | PUT | `/api/verifications/:id` | demandeur | Modifier la preuve (tant que `EN_ATTENTE`) |
 | DELETE | `/api/verifications/:id` | demandeur (`EN_ATTENTE`), ADMIN | Supprimer (et son historique) |
-| PATCH | `/api/verifications/:id/status` | MOD, ADMIN | `{ status, comment }` |
+| PATCH | `/api/verifications/:id/status` | MOD, ADMIN | `{ status, comment }`, plus `{ returnPlace, returnAt }` pour approuver avec un rendez-vous |
 | GET | `/api/verifications/:id/history` | demandeur, MOD, ADMIN | Historique |
+| POST | `/api/verifications/presence` | connecté | « Je suis là » → `{ unread }` |
+| GET | `/api/verifications/conversations` | connecté | Mes conversations |
+| GET / POST | `/api/verifications/:id/messages` | les deux personnes (MOD, ADMIN : lire) | Lire, écrire `{ text }` |
+| PATCH | `/api/verifications/:id/messages/read` | les deux personnes | Marquer lus |
+
+## Discussion
+
+Elle s'ouvre **après** l'accord du modérateur : avant, un faux propriétaire pourrait demander le détail secret à la personne
+qui a trouvé l'objet. Après « objet remis », elle se lit mais ne s'écrit plus. Pas de WebSocket : la page redemande les messages
+toutes les 3 s, seulement quand elle est affichée. Test : `postman/WinL9it-Discussion.postman_collection.json` (72 assertions).
 
 ## Lancer
 
@@ -104,10 +117,10 @@ verification-service/
     ├── server.js                         # Démarrage, Consul, RabbitMQ (publication), boîte d'envoi
     ├── app.js                            # Express, /health, routes, Swagger
     ├── config/db.js · consul.js (+ discover) · rabbitmq.js · rabbitmqUrl.js
-    ├── models/VerificationRequest.js · VerificationStatus.js · OutboxMessage.js
-    ├── controllers/verification.controller.js
+    ├── models/VerificationRequest.js · VerificationStatus.js · ReturnMessage.js · Presence.js · OutboxMessage.js
+    ├── controllers/verification.controller.js · discussion.controller.js
     ├── routes/verification.routes.js
     ├── messaging/events.js · outbox.js
     ├── middlewares/identity.js · errorHandler.js · validateObjectId.js
-    └── utils/services.js (appels HTTP via Consul) · workflow.js
+    └── utils/services.js (appels HTTP via Consul) · workflow.js · meeting.js (rendez-vous)
 ```

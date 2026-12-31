@@ -6,6 +6,7 @@ const { discover } = require('../config/consul');
  *
  *   matching-service  : GET /api/matches/:id    → statut, lostItemId, foundItemId
  *   lost-item-service : GET /api/lost-items/:id → auteur de l'annonce d'objet perdu
+ *   found-item-service : GET /api/found-items/:id → auteur de l'annonce retrouvée (sans le détail secret)
  */
 const TIMEOUT_MS = 3000;
 

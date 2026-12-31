@@ -16,7 +16,7 @@ lues ou non lues. Le service ne fait que **recevoir** des événements RabbitMQ 
 | Clé | Publié par | Notification |
 |---|---|---|
 | `match.created` | matching-service | « **Correspondance trouvée** » à l'auteur de l'objet perdu ET à celui de l'objet retrouvé (une seule si c'est la même personne, aucune si aucun auteur n'est connu) |
-| `verification.approved` | verification-service | « **Demande approuvée** » au demandeur |
+| `verification.approved` | verification-service | « **Demande approuvée** » au demandeur ; si un rendez-vous est fixé : son lieu et sa date, et « **Remise de l'objet** » (type `RENDEZ_VOUS`) à la personne qui a trouvé l'objet |
 | `verification.rejected` | verification-service | « **Demande refusée** » au demandeur, avec la raison |
 
 Création « si elle n'existe pas déjà » en une seule opération (`updateOne` + `$setOnInsert` + `upsert`) : deux instances

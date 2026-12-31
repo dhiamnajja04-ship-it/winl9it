@@ -7,6 +7,7 @@ const { STATUSES } = require('../utils/workflow');
 const { checkStatusChange, rejectConcurrentMatches } = require('../utils/matchStatus');
 const { publishMatchCreated } = require('../messaging/matchEvents');
 const { computeCriteria, validateItem } = require('../utils/similarity');
+const { addSemantic } = require('../utils/semantic');
 const { isTaken, TAKEN_MESSAGE } = require('../utils/exclusivity');
 
 // Champs modifiables par le client (score et dates sont calculés par le serveur)
@@ -239,7 +240,7 @@ exports.autoMatch = async (req, res, next) => {
     const errors = [...validateItem(lost, 'lost'), ...validateItem(found, 'found')];
     if (errors.length) return res.status(400).json({ success: false, message: 'Données invalides', errors });
 
-    const { criteria, details } = computeCriteria(lost, found);
+    const { criteria, details } = await addSemantic(computeCriteria(lost, found), lost, found);
     const score = computeScore(criteria);
     const result = { criteria, score, niveau: scoreLevel(score), details };
 

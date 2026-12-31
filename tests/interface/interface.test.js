@@ -61,11 +61,9 @@ const users = {
   await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => {
     if (n.classList && n.classList.contains('error')) window.__toast(n.textContent);
   }))).observe(document.body, { childList: true, subtree: true })));
-  let dialogs = 0;
-  let dismissed = 0;
-  let cancelNext = false; // true : la prochaine boîte de dialogue est fermée avec « Annuler »
+  let dialogs = 0; // boîtes natives du navigateur (alert, confirm, prompt), s'il en reste
+  let dismissed = 0; // fenêtres du site (ask()) fermées avec « Annuler »
   page.on('dialog', async (d) => {
-    if (cancelNext) { cancelNext = false; dismissed++; return d.dismiss(); }
     dialogs++;
     await d.accept(d.type() === 'prompt' ? 'Détail secret vérifié' : undefined);
   });
@@ -163,18 +161,20 @@ const users = {
   console.log('6. Le modérateur compare la preuve au détail secret, approuve, puis l\'objet est remis');
   await login(users.MOD);
   check((await page.locator('#nav').innerText()).includes('Modération'), 'menu « Modération »');
-  // « Rejeter » ou « Confirmer », puis « Annuler » dans la boîte du commentaire : aucune requête ne doit partir.
-  // Les requêtes …/status sont notées puis bloquées : même en cas d'erreur, la correspondance ne change pas.
+  // « Écarter » ou « Confirmer », puis « Annuler » dans la fenêtre du commentaire (ask(), une <dialog> du site) :
+  // aucune requête ne doit partir. Les requêtes …/status sont notées puis bloquées : la correspondance ne change pas.
   await go(`#/correspondance/${matchId}`);
   const sent = [];
   await page.route('**/api/matches/*/status', (route) => { sent.push(route.request().method()); return route.abort(); });
   for (const status of ['REJETÉ', 'CONFIRMÉ']) {
-    cancelNext = true;
     await page.click(`[data-status="${status}"]`);
+    await page.click('dialog[open] button[value=no]'); // le vrai bouton « Annuler » de la fenêtre
+    await page.waitForSelector('dialog', { state: 'detached' }); // la fenêtre est fermée et retirée
+    dismissed++;
     await sleep(800); // le temps qu'une requête parte, s'il y en a une
   }
   await page.unroute('**/api/matches/*/status');
-  check(sent.length === 0 && dismissed === 2, '« Annuler » (Rejeter, Confirmer) : aucune requête envoyée', `${sent.length} requête(s) …/status`);
+  check(sent.length === 0 && dismissed === 2, '« Annuler » (Écarter, Confirmer) : aucune requête envoyée', `${sent.length} requête(s) …/status`);
   const stillProposed = (await api('GET', `/api/matches/${matchId}`)).body.data.status;
   check(stillProposed === 'PROPOSÉ', 'la correspondance est toujours PROPOSÉ', stillProposed);
   await go('#/demandes');

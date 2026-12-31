@@ -12,7 +12,7 @@ champs, rôles et événements RabbitMQ. Un changement ici se discute avec toute
 | lost-item-service | Feres | 3002 | `lost-item-service` | `winl9it_lost_db` | LostItem, LostItemMedia |
 | found-item-service | Aymen | 3003 | `found-item-service` | `winl9it_found_db` | FoundItem, FoundItemMedia |
 | matching-service | Dhia | 3004 | `matching-service` | `winl9it_matching_db` | Match, MatchFeedback, Post |
-| verification-service | Yassine | 3005 | `verification-service` | `winl9it_verification_db` | VerificationRequest, VerificationStatus |
+| verification-service | Yassine | 3005 | `verification-service` | `winl9it_verification_db` | VerificationRequest, VerificationStatus, ReturnMessage, Presence |
 | notification-service | partagé | 3006 | `notification-service` | `winl9it_notification_db` | Notification |
 
 - Chaque service a **sa propre base** et ne lit jamais celle d'un autre.
@@ -130,8 +130,13 @@ et reçoit `verification.approved` / `verification.returned`.
 | GET | `/api/verifications/:id` | demandeur, MODERATOR, ADMIN | Détail |
 | PUT | `/api/verifications/:id` | demandeur | Modifier la preuve (tant que `EN_ATTENTE`) |
 | DELETE | `/api/verifications/:id` | demandeur (si `EN_ATTENTE`), ADMIN | Supprimer |
-| PATCH | `/api/verifications/:id/status` | MODERATOR, ADMIN | Décider `{ status, comment }` |
+| PATCH | `/api/verifications/:id/status` | MODERATOR, ADMIN | Décider `{ status, comment }`, avec le rendez-vous `{ returnPlace, returnAt }` pour `APPROUVÉE` |
 | GET | `/api/verifications/:id/history` | demandeur, MODERATOR, ADMIN | Historique des statuts (entité VerificationStatus) |
+| POST | `/api/verifications/presence` | connecté | « Je suis là » : met à jour ma dernière connexion ; renvoie `{ unread }`, mes messages non lus |
+| GET | `/api/verifications/conversations` | connecté | Mes conversations, avec le rendez-vous, le dernier message, « en ligne » |
+| GET | `/api/verifications/:id/messages` | les deux personnes, MODERATOR, ADMIN | La conversation et ses 200 derniers messages |
+| POST | `/api/verifications/:id/messages` | les deux personnes | Écrire `{ text }` (1 à 500 caractères) |
+| PATCH | `/api/verifications/:id/messages/read` | les deux personnes | Marquer lus les messages reçus |
 
 - `proof` : 10 à 1000 caractères (description de l'objet, du détail secret, de la facture…).
 - Le demandeur doit être **l'auteur de l'objet perdu** de la correspondance ; la correspondance doit être `PROPOSÉ` ou
@@ -139,7 +144,13 @@ et reçoit `verification.approved` / `verification.returned`.
 - Une seule demande active (`EN_ATTENTE` ou `APPROUVÉE`) par correspondance.
 - Statuts : `EN_ATTENTE` → `APPROUVÉE` | `REFUSÉE` (commentaire obligatoire) ; `APPROUVÉE` → `RESTITUÉE` (objet remis).
 - Un modérateur ne décide jamais de **sa propre** demande (`403`). Deux décisions au même instant : une seule passe (`409`).
-- Service appelé indisponible (matching, lost-item) → `503`.
+- Service appelé indisponible (matching, lost-item) → `503`. Found Item Service indisponible : la demande est quand même créée.
+- **Rendez-vous** : `returnPlace` (3 à 100 caractères) et `returnAt` (date ISO avec fuseau, dans le futur), les deux ensemble.
+  Facultatifs pour l'API, obligatoires dans l'interface. `finderId` = auteur de l'annonce retrouvée, demandé à found-item-service.
+- **Discussion** : « les deux personnes » = le demandeur et `finderId` (autre personne : `403`). Fermée avant l'approbation (`409`),
+  ouverte quand la demande est `APPROUVÉE`, en lecture seule après `RESTITUÉE` (`409` pour écrire).
+- La dernière connexion (`Presence`) n'est visible que par l'autre personne de la conversation. « En ligne » = vu il y a moins de 45 s.
+  Les messages montrent un rôle (`PROPRIÉTAIRE`, `TROUVEUR`), jamais un nom, un email ou un téléphone.
 
 ### notification-service (partagé)
 
@@ -164,8 +175,8 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 | `found-item.created` | found-item-service | matching-service | idem (**sans** `secretDetail`) |
 | `lost-item.deleted` / `found-item.deleted` | lost / found-item-service | matching-service | `{ id }` |
 | `match.created` | matching-service | notification-service | `{ matchId, lostItemId, foundItemId, category, score, lostUserId, foundUserId }` |
-| `verification.approved` | verification-service | matching-service, notification-service | `{ requestId, matchId, lostItemId, foundItemId, requesterId }` |
-| `verification.rejected` | verification-service | notification-service | idem + `reason` |
+| `verification.approved` | verification-service | matching-service, notification-service | `{ requestId, matchId, lostItemId, foundItemId, requesterId, finderId, returnPlace, returnAt }` (les trois derniers peuvent être `null`) |
+| `verification.rejected` | verification-service | notification-service | `{ requestId, matchId, lostItemId, foundItemId, requesterId, reason }` |
 | `verification.returned` | verification-service | matching-service, lost-item-service, found-item-service | `{ requestId, matchId, lostItemId, foundItemId, requesterId }` |
 
 **Files** (durables, une par service consommateur, partagée entre ses instances, + une file d'erreurs) :
@@ -181,10 +192,10 @@ Exchange **`winl9it.events`**, type **topic**, **durable**. Messages JSON, persi
 
 | Événement | Effet |
 |---|---|
-| `lost-item.created` / `found-item.created` | matching-service crée les correspondances `PROPOSÉ` (score ≥ 50 **et** au moins un mot commun dans les descriptions), puis publie `match.created` |
+| `lost-item.created` / `found-item.created` | matching-service crée les correspondances `PROPOSÉ` (score ≥ 50 **et** au moins un mot commun dans les descriptions, ou un sens proche si l'IA est active), puis publie `match.created` |
 | `lost-item.deleted` / `found-item.deleted` | matching-service supprime sa copie de l'annonce et rejette ses propositions `PROPOSÉ` |
 | `match.created` | une notification « Correspondance trouvée » à l'auteur de l'objet perdu et à celui de l'objet retrouvé (publié seulement si au moins un auteur est connu, d'après les copies reçues) |
-| `verification.approved` | correspondance → `CONFIRMÉ` ; notification « Demande approuvée » au demandeur |
+| `verification.approved` | correspondance → `CONFIRMÉ` ; notification « Demande approuvée » au demandeur ; si un rendez-vous est fixé, « Remise de l'objet » (lieu et date) à la personne qui a trouvé l'objet |
 | `verification.rejected` | notification « Demande refusée » (avec la raison) au demandeur |
 | `verification.returned` | correspondance → `RESTITUÉ` ; les deux annonces → `FERMÉE` |
 

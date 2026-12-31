@@ -30,6 +30,7 @@ const RUNS = [
   ['Lost Item Service', 'lost-item-service/postman/WinL9it-Lost-Item-Service.postman_collection.json'],
   ['Found Item Service', 'found-item-service/postman/WinL9it-Found-Item-Service.postman_collection.json'],
   ['Verification Service', 'verification-service/postman/WinL9it-Verification-Service.postman_collection.json'],
+  ['Rendez-vous et discussion', 'verification-service/postman/WinL9it-Discussion.postman_collection.json'],
   ['Notification Service', 'notification-service/postman/WinL9it-Notification-Service.postman_collection.json'],
   ['Matching Service (via 3000)', 'matching-service/postman/WinL9it-Matching-Service.postman_collection.json', ['-e', ENV, '--env-var', 'baseUrl=http://localhost:3000']],
   ['Corrections de la revue (via 3000)', 'matching-service/postman/WinL9it-Matching-Service-Revue.postman_collection.json', ['-e', ENV, '--env-var', 'baseUrl=http://localhost:3000']],

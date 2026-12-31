@@ -13,7 +13,7 @@ export async function login(root, params) {
   render(root, html`
     <div class="card" style="max-width:420px;margin:30px auto">
       <h1>Connexion</h1>
-      <p class="lead">Plus besoin de coller un token : la gateway reçoit celui du User Service.</p>
+      <p class="lead">Retrouvez vos annonces, vos demandes et vos messages.</p>
       <form id="f">
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="username" /></div>
         <div class="field"><label for="password">Mot de passe</label><input id="password" name="password" type="password" required autocomplete="current-password" /></div>
@@ -37,7 +37,7 @@ export async function register(root, params) {
         <div class="field"><label for="name">Nom</label><input id="name" name="name" required minlength="2" maxlength="60" autocomplete="name" /></div>
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" /></div>
         <div class="field"><label for="password">Mot de passe</label><input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" />
-          <div class="hint">8 caractères minimum, au moins une lettre et un chiffre</div></div>
+          <div class="hint">8 caractères minimum, au moins une lettre et un chiffre.</div></div>
         <button class="btn btn-primary" style="width:100%">Créer mon compte</button>
       </form>
       <p class="small muted">Déjà inscrit ? <a href="#/connexion">Connexion</a></p>

@@ -4,7 +4,8 @@ const InvalidMessage = require('./InvalidMessage');
 /**
  * Événements reçus par le Notification Service (format : docs/CONTRATS.md) → notifications :
  *   match.created          → « Correspondance trouvée » à l'auteur de l'objet perdu ET à celui de l'objet retrouvé ;
- *   verification.approved  → « Demande approuvée » au demandeur ;
+ *   verification.approved  → « Demande approuvée » au demandeur ; si un rendez-vous est fixé, son lieu et sa date sont
+ *                            dans le texte, et la personne qui a trouvé l'objet reçoit « Remise de l'objet » ;
  *   verification.rejected  → « Demande refusée » au demandeur, avec la raison.
  */
 const QUEUE = 'notification-service.events';
@@ -59,18 +60,36 @@ async function onMatchCreated(data) {
   return created;
 }
 
+/** « Rendez-vous : lieu, date. » à l'heure de Tunis (le conteneur est en UTC) ; '' si le message n'en contient pas */
+function meetingText({ returnPlace, returnAt }) {
+  const at = new Date(returnAt || NaN);
+  if (!isText(returnPlace) || Number.isNaN(at.getTime())) return '';
+  const when = at.toLocaleString('fr-FR', { timeZone: 'Africa/Tunis', dateStyle: 'full', timeStyle: 'short' });
+  return ` Rendez-vous : ${returnPlace}, ${when}.`;
+}
+
 async function onVerification(routingKey, data) {
-  const { requestId, requesterId, matchId, lostItemId, foundItemId, reason } = data;
+  const { requestId, requesterId, finderId, matchId, lostItemId, foundItemId, reason } = data;
   if (!isText(requestId) || !isText(requesterId)) throw new InvalidMessage('requestId et requesterId sont obligatoires');
   const approved = routingKey === 'verification.approved';
-  return notify(requesterId, `${routingKey}:${requestId}`, {
+  const link = { matchId, requestId, lostItemId, foundItemId };
+  const meeting = meetingText(data);
+  let created = await notify(requesterId, `${routingKey}:${requestId}`, {
     type: approved ? 'DEMANDE_APPROUVÉE' : 'DEMANDE_REFUSÉE',
     title: approved ? 'Demande approuvée' : 'Demande refusée',
     message: approved
-      ? 'Votre demande de restitution a été approuvée : l\'objet va vous être remis.'
+      ? `Votre demande de restitution a été approuvée : l'objet va vous être remis.${meeting}`
       : `Votre demande de restitution a été refusée. Raison : ${isText(reason) ? reason : 'non précisée'}`,
-    link: { matchId, requestId, lostItemId, foundItemId },
+    link,
   });
+  // La personne qui a trouvé l'objet : prévenue quand un rendez-vous est fixé
+  if (approved && meeting && isText(finderId) && finderId !== requesterId) {
+    created += await notify(finderId, `${routingKey}:${requestId}`, {
+      type: 'RENDEZ_VOUS', title: 'Remise de l\'objet', link,
+      message: `Le propriétaire de l'objet que vous avez trouvé a été vérifié.${meeting} Vous pouvez lui écrire dans Messages.`,
+    });
+  }
+  return created;
 }
 
 /** Traite un message ; renvoie un résumé pour le journal */

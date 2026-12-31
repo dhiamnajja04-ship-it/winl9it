@@ -204,7 +204,7 @@ Autres limites : [README racine → Limites connues](../README.md#limites-connue
 ```
 gateway/
 ├── Dockerfile · .dockerignore · .env.example
-├── public/                     # Interface unique (index.html, css/, js/api.js · ui.js · main.js · pages/)
+├── public/                     # Interface unique (index.html, css/, js/api.js · ui.js · icons.js · photo.js · main.js · pages/, dont stats.js et messages.js)
 ├── scripts/token.js            # Tokens de test (un par rôle)
 ├── postman/                    # Tests de sécurité (200, 400, 401, 403, 404, 429, 503, identité)
 └── src/

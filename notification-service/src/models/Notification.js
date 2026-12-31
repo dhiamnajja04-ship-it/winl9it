@@ -2,12 +2,12 @@ const mongoose = require('mongoose');
 
 /**
  * Entité — Notification : un message pour UN utilisateur, créé à partir d'un événement RabbitMQ
- * (correspondance trouvée, demande approuvée ou refusée). Pas d'e-mail : l'utilisateur les lit dans l'interface.
+ * (correspondance trouvée, demande approuvée ou refusée, rendez-vous de remise). Pas d'e-mail : l'utilisateur les lit dans l'interface.
  *
  * key = l'événement d'origine (ex. « match.created:<id> ») : avec l'index unique { userId, key },
  * un message reçu deux fois ne crée jamais deux notifications.
  */
-const TYPES = ['CORRESPONDANCE', 'DEMANDE_APPROUVÉE', 'DEMANDE_REFUSÉE'];
+const TYPES = ['CORRESPONDANCE', 'DEMANDE_APPROUVÉE', 'DEMANDE_REFUSÉE', 'RENDEZ_VOUS'];
 
 const notificationSchema = new mongoose.Schema(
   {

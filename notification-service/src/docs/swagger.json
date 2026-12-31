@@ -3,7 +3,7 @@
   "info": {
     "title": "WinL9it — Notification Service",
     "version": "1.0.0",
-    "description": "Notifications créées à partir des événements RabbitMQ : `match.created` (correspondance trouvée, aux deux auteurs), `verification.approved` et `verification.rejected` (au demandeur). Pas d'e-mail.\n\n**Chacun ne voit que ses notifications** (même un ADMIN). Un message reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).\n\nVia la gateway (http://localhost:3000) : token obligatoire, même pour lire (bouton **Authorize**)."
+    "description": "Notifications créées à partir des événements RabbitMQ : `match.created` (correspondance trouvée, aux deux auteurs), `verification.approved` et `verification.rejected` (au demandeur ; si un rendez-vous de remise est fixé, aussi à la personne qui a trouvé l'objet). Pas d'e-mail.\n\n**Chacun ne voit que ses notifications** (même un ADMIN). Un message reçu deux fois ne crée qu'une notification (index unique `userId` + `key`).\n\nVia la gateway (http://localhost:3000) : token obligatoire, même pour lire (bouton **Authorize**)."
   },
   "servers": [
     {
@@ -49,7 +49,8 @@
             "enum": [
               "CORRESPONDANCE",
               "DEMANDE_APPROUVÉE",
-              "DEMANDE_REFUSÉE"
+              "DEMANDE_REFUSÉE",
+              "RENDEZ_VOUS"
             ]
           },
           "title": {
@@ -136,7 +137,8 @@
               "enum": [
                 "CORRESPONDANCE",
                 "DEMANDE_APPROUVÉE",
-                "DEMANDE_REFUSÉE"
+                "DEMANDE_REFUSÉE",
+                "RENDEZ_VOUS"
               ]
             }
           },

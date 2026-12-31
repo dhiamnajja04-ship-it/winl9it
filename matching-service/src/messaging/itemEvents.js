@@ -2,6 +2,7 @@ const Item = require('../models/Item');
 const Match = require('../models/Match');
 const { computeCriteria, validateItem } = require('../utils/similarity');
 const { computeScore } = require('../utils/scoring');
+const { addSemantic } = require('../utils/semantic');
 const { isTaken } = require('../utils/exclusivity');
 const { archivePostsOfMatches } = require('../utils/postSync');
 const { publishMatchCreated } = require('./matchEvents');
@@ -86,12 +87,15 @@ async function handleItemMessage(routingKey, content) {
   for (const other of others) {
     const lost = type === 'LOST' ? item : other;
     const found = type === 'LOST' ? other : item;
-    const { criteria, details } = computeCriteria(lost, found);
+    // IA éteinte ou indisponible : addSemantic rend le résultat tel quel
+    const { criteria, details } = await addSemantic(computeCriteria(lost, found), lost, found);
     const score = computeScore(criteria);
     // Sous le seuil, ou AUCUN mot en commun : pas de proposition. Comme on ne compare que la même catégorie,
     // la catégorie donne toujours ses 30 points ; avec une date et un lieu proches, deux objets sans rapport
     // (un appareil photo et un iPhone) dépasseraient le seuil de 50 sans un seul mot commun.
-    if (score < THRESHOLD || details.motsCommuns.length === 0) {
+    // Avec l'IA, un sens assez proche remplace le mot commun (« porte-monnaie » et « portefeuille »).
+    const lien = details.motsCommuns.length > 0 || details.sensProche === true;
+    if (score < THRESHOLD || !lien) {
       summary.belowThreshold++;
       continue;
     }
@@ -108,7 +112,8 @@ async function handleItemMessage(routingKey, content) {
         criteria,
         score,
         notes: `Proposition automatique (${routingKey}) : ${details.distanceKm} km, ${details.ecartJours} j, mots communs : ${
-          details.motsCommuns.join(', ') || 'aucun'}`.slice(0, 500),
+          details.motsCommuns.join(', ') || 'aucun'}${
+          details.sensIA === undefined ? '' : `, sens comparé par IA : ${details.sensIA}/100`}`.slice(0, 500),
         history: [{ from: null, to: 'PROPOSÉ', comment: `Création automatique (RabbitMQ, ${routingKey})` }],
       });
       summary.created.push({ id: String(match._id), lostItemId: lost.itemId, foundItemId: found.itemId, score });

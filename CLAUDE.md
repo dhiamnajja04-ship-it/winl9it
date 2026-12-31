@@ -64,13 +64,16 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 7 | Compose final, parcours complet (58), tous les tests (982 via 3000 ; 172 + 58 sur 3004 ; 429, 503 ; RabbitMQ 41 ; Edge 24), sauvegarde + nettoyage, démo, README, fiches | ✅ |
 | 7 bis | Clone propre de `b0b2f87` en suivant le README : 982 assertions, 0 échec ; Edge 24/24 | ✅ |
 | 8 | Revue de sécurité, 8 points (un test avant chaque correction, un commit par point) : 1372 assertions, 0 échec ; Edge 26/26 ; 429, connexions ratées, 503 | ✅ |
-| 9 | Ajouts (rendez-vous, discussion, nouvelle interface, IA) : patch `ajouts-complets.patch` | ⏳ prochaine étape |
+| 9 | Ajouts (rendez-vous, discussion, nouvelle interface, IA) : patch `ajouts-complets.patch` appliqué ; IA éteinte : 1169 assertions, 0 échec ; Edge 26/26 ; `npm run ia` 6/6 ; contrôle interface 6/6 | ✅ |
+| 10 | IA : `ia:telecharger`, `ia:mesure`, réglage de `AI_MIN_SIMILARITY` | ⏳ |
 
 Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
-Tous les tests : `cd tests && npm install && npm run all` (9 collections + script des chemins « \ » : 1097 assertions via 3000 ;
-`npm run all:3004` ajoute Matching 172 et Revue 103 sur 3004 seul : 1372) puis `npm run interface` (Edge, 26).
-Tests à garder verts : User (161), Lost Item (126), Found Item (143), Verification (153), Notification (75), via 3000, depuis la racine ;
+Tous les tests : `cd tests && npm install && npm run all` (10 collections + script des chemins « \ » : 1169 assertions via 3000 ;
+`npm run all:3004` ajoute Matching 172 et Revue 103 sur 3004 seul : 1444) puis `npm run interface` (Edge, 26), `npm run ia` (6)
+et, depuis la racine, `node --test tests/controle/interface.test.js` (6).
+Tests à garder verts : User (161), Lost Item (126), Found Item (143), Verification (153), Rendez-vous et discussion (72),
+Notification (75), via 3000, depuis la racine ;
 collection Matching (172, sur 3004 et via 3000), collection Revue (103, sur 3004 et via 3000), sécurité gateway
 (dossiers 1–5 et 8 : 99 ; 6 : 429 → 3 ; 7 : 503 → 4 ; 9 : connexions ratées → 21), chemins « \ » (7), parcours (58),
 scénarios RabbitMQ (`npm run simulate` : match, faible, doublon, invalide). Marche à suivre : `tests/README.md`.
@@ -91,11 +94,8 @@ les points demandés ; le point 4 est testé dans Edge, `tests/interface/interfa
 
 ## Reprendre ici : ce qui reste
 
-**Phase 9 — ajouts** : `ajouts-complets.patch` (Téléchargements, peut finir par `.txt` ; ignorer `winl9it-ajouts`, ne pas le
-copier dans le dépôt) ; SHA256 attendu `c61edaf8660bfc98653b67e262b50bba40f9548e9411c7de9b669cd65fd596a2` (sinon : arrêter) ;
-dépôt propre, `git apply --3way --check`, puis `git apply --3way`. Conflits : garder la correction de sécurité ET l'ajout
-(`matches.js` : fenêtre `ask()` + « Annuler » n'envoie rien ; `verification.controller.js` : `ReturnMessage`, `readMeeting`,
-`fetchFinderId`, `...meeting` + vérifications des points 1 et 5 ; `run-all.js` : `SCRIPTS` + collection Discussion).
-Puis tests IA éteinte (`npm run all`, `npm run ia`, `npm run interface`, `node --test tests/controle/interface.test.js`),
-commit + push ; puis IA (`ia:telecharger`, `ia:mesure`, `AI_MATCHING` / `AI_MIN_SIMILARITY` dans le `.env` racine).
-Demander avant `node demo/seed-demo.js --reset`. Pas de pull request sans accord.
+**Phase 10 — IA** : à la racine, `docker compose run --rm --no-deps matching-service npm run ia:telecharger`, puis
+`… npm run ia:mesure` ; si un minimum est conseillé : `AI_MATCHING=on` et `AI_MIN_SIMILARITY=<valeur>` dans le `.env` racine,
+relancer matching-service, `/health` doit afficher `"ia":"prête"`, relancer `npm run all`. Mesure mauvaise ou test rouge :
+`AI_MATCHING=off`. Demander avant `node demo/seed-demo.js --reset`. Pas de pull request sans accord.
+Le test Edge du point 4 clique le bouton « Annuler » de la fenêtre `ask()` (plus de `prompt()` natif depuis les ajouts).

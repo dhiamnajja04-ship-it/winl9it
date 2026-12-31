@@ -13,7 +13,9 @@
  *   - iPhone d'Amira ↔ trouvé par Bilel      : correspondance PROPOSÉ (demande à faire en direct) ;
  *   - portefeuille de Salma ↔ trouvé par Youssef : demande EN_ATTENTE (à décider par la modératrice) ;
  *   - clés de Karim ↔ trouvées par Bilel     : déjà restituées (historique complet) ;
- *   - veste de Youssef, carte trouvée par Salma : sans correspondance.
+ *   - veste de Youssef, gourde trouvée par Salma : sans correspondance.
+ *
+ * Photos : demo/photos/ si l'équipe y a mis une vraie photo du même nom, sinon le dessin de demo/images/.
  */
 const { spawnSync } = require('child_process');
 const crypto = require('crypto');
@@ -48,8 +50,14 @@ const ITEMS = [
   ['lost', 'karim', 'keys', { title: 'Clés de voiture Renault', description: 'Trousseau de clés de voiture Renault avec un porte-clés en forme de tour Eiffel', category: 'Clés', place: 'La Marsa — plage', at: 'marsa', date: day(6), photo: 'cles-perdues.jpg' }],
   ['found', 'bilel', 'keys', { title: 'Trousseau de clés Renault trouvé', description: 'Clés de voiture Renault trouvées sur la plage avec un porte-clés tour Eiffel', category: 'Clés', place: 'La Marsa — corniche', at: 'marsa', date: day(5), photo: 'cles-trouvees.jpg', secretDetail: 'Une petite clé de cadenas bleue sur le trousseau' }],
   ['lost', 'youssef', 'jacket', { title: 'Veste en jean', description: 'Veste en jean bleu clair taille M oubliée dans le bus 20', category: 'Vêtements', place: 'Ariana — bus 20', at: 'ariana', date: day(4), photo: 'veste-perdue.jpg' }],
-  ['found', 'salma', 'card', { title: 'Carte d\'identité trouvée', description: 'Carte d\'identité nationale trouvée près de la gare de Sousse', category: 'Documents', place: 'Sousse — gare', at: 'sousse', date: day(1), photo: 'carte-trouvee.jpg', secretDetail: 'Date de naissance : 12 mars 2001' }],
+  ['found', 'salma', 'bottle', { title: 'Gourde en métal verte', description: 'Gourde verte en métal trouvée sur un banc près de la gare de Sousse', category: 'Autre', place: 'Sousse — gare', at: 'sousse', date: day(1), photo: 'gourde-trouvee.jpg', secretDetail: 'Une petite étoile gravée sous le bouchon' }],
 ];
+
+/** La vraie photo de l'équipe si elle existe, sinon le dessin fourni avec le projet */
+const photoPath = (name) => {
+  const real = path.join(__dirname, 'photos', name);
+  return fs.existsSync(real) ? real : path.join(__dirname, 'images', name);
+};
 
 async function api(method, url, { token, body, form } = {}) {
   const headers = {};
@@ -136,7 +144,7 @@ async function main() {
     const [lat, lng] = PLACES[at];
     const created = (await api('POST', base, { token: tokens[owner], body: { ...fields, location: { lat, lng } } })).data;
     const form = new FormData();
-    form.append('photo', new Blob([fs.readFileSync(path.join(__dirname, 'images', photo))], { type: 'image/jpeg' }), photo);
+    form.append('photo', new Blob([fs.readFileSync(photoPath(photo))], { type: 'image/jpeg' }), photo);
     await api('POST', `${base}/${created._id}/media`, { token: tokens[owner], form });
     ids[`${pair}.${kind}`] = created._id;
   }
