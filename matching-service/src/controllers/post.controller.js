@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Match = require('../models/Match');
 const Post = require('../models/Post');
 const { scoreLevel } = require('../utils/scoring');
-const { canManage, forbidden } = require('../utils/permissions');
+const { canManage, forbidden, canSeeDraft, visibleDrafts } = require('../utils/permissions');
 
 // Champs modifiables par le client (statut, likes, vues, dates : gérés par le serveur)
 const ALLOWED = ['matchId', 'authorId', 'title', 'content', 'tags'];
@@ -62,10 +62,13 @@ exports.getAllPosts = async (req, res, next) => {
     }
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    // Brouillons : seulement les siens (MODERATOR et ADMIN : tous) ; $and car filter peut déjà contenir un $or (q)
+    const drafts = visibleDrafts(req);
+    const query = drafts ? { $and: [filter, drafts] } : filter;
 
     const [total, posts] = await Promise.all([
-      Post.countDocuments(filter),
-      Post.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
+      Post.countDocuments(query),
+      Post.find(query).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit),
     ]);
     res.json({
       success: true, count: posts.length, total, page, pages: Math.max(Math.ceil(total / limit), 1), limit,
@@ -84,7 +87,8 @@ exports.getPostById = async (req, res, next) => {
       [{ $set: { views: { $cond: [{ $eq: ['$status', 'PUBLIÉ'] }, { $add: ['$views', 1] }, '$views'] } } }],
       { new: true }
     ).populate('matchId', 'lostItemId foundItemId category score status');
-    if (!post) return notFound(res);
+    // Brouillon d'un autre : 404, comme s'il n'existait pas (un brouillon ne compte pas de vue)
+    if (!post || (post.status === 'BROUILLON' && !canSeeDraft(req, post.authorId))) return notFound(res);
     res.json({ success: true, data: withCount(post) });
   } catch (err) {
     next(err);
@@ -200,8 +204,8 @@ exports.toggleLike = async (req, res, next) => {
 /** GET /api/posts/:id/comments — Commentaires d'une publication (du plus ancien au plus récent) */
 exports.getComments = async (req, res, next) => {
   try {
-    const post = await Post.findById(req.params.id).select('comments status');
-    if (!post) return notFound(res);
+    const post = await Post.findById(req.params.id).select('comments status authorId');
+    if (!post || (post.status === 'BROUILLON' && !canSeeDraft(req, post.authorId))) return notFound(res);
     const comments = [...post.comments].sort((a, b) => a.createdAt - b.createdAt);
     res.json({ success: true, count: comments.length, data: comments });
   } catch (err) {

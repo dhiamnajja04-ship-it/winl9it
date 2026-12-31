@@ -16,13 +16,18 @@ function unauthorized(res, message) {
  *  - 'private' : token valide obligatoire, même pour lire (utilisateurs, demandes, notifications).
  * Sans token valide : 401. Les en-têtes d'identité envoyés par le client sont toujours supprimés :
  * seule la gateway les écrit, à partir du token vérifié. Un client ne peut donc pas se faire passer pour un autre.
+ * Lecture sans token : X-User-Role: ANONYMOUS (sans X-User-Id), pour que le service sache qu'il s'agit d'un
+ * visiteur passé par la gateway, et non d'un appel direct au service (ex. un brouillon reste caché).
  */
 const authenticate = (access = 'read') => (req, res, next) => {
   delete req.headers['x-user-id'];
   delete req.headers['x-user-role'];
   if (access === 'public' || req.method === 'OPTIONS') return next();
-  // Lecture publique sans token : anonyme
-  if (access === 'read' && PUBLIC_METHODS.includes(req.method) && !req.get('Authorization')) return next();
+  // Lecture publique sans token : visiteur anonyme
+  if (access === 'read' && PUBLIC_METHODS.includes(req.method) && !req.get('Authorization')) {
+    req.headers['x-user-role'] = 'ANONYMOUS';
+    return next();
+  }
 
   const [scheme, token] = (req.get('Authorization') || '').split(' ');
   if (!/^Bearer$/i.test(scheme) || !token) {

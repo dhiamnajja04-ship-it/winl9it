@@ -61,7 +61,9 @@ S'il était lu avant le proxy, il n'y aurait plus rien à envoyer et les POST / 
   (en Docker, il lit aussi `gateway/.env`).
 
 **Identité** — la gateway **supprime** les en-têtes `X-User-Id` et `X-User-Role` envoyés par le client, puis
-les écrit à partir du token vérifié. matching-service remplace alors les `userId` / `authorId` envoyés par le
+les écrit à partir du token vérifié. Un visiteur sans token (lecture `GET` d'une route `read`) reçoit
+`X-User-Role: ANONYMOUS` : matching-service sait ainsi que la requête vient de la gateway et lui cache les
+brouillons (sur 3004 seul, sans aucun en-tête, il n'y a pas de contrôle). matching-service remplace alors les `userId` / `authorId` envoyés par le
 client par `X-User-Id` : personne ne peut donner un avis, publier, aimer ou commenter au nom d'un autre,
 ni supprimer le commentaire d'un autre.
 
@@ -156,7 +158,7 @@ cd gateway
 npm install                  # une fois
 npm run token -- --postman
 
-# Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur, chemins avec %5C (71 requêtes, 97 assertions)
+# Sécurité : 200, 400, 401, 403, 404, identité, droits de l'auteur, chemins avec %5C, brouillon caché au visiteur (70 requêtes, 99 assertions)
 npx newman run postman/WinL9it-Gateway-Securite.postman_collection.json -g postman/tokens.postman_globals.json --folder "1. Lecture publique et routes" --folder "2. JWT — 401" --folder "3. Rôles — 403" --folder "4. Identité (X-User-Id)" --folder "5. Avis et publications : auteur, MODERATOR, ADMIN" --folder "8. Chemins avec « %5C » — 400"
 
 # Chemins avec « \ » : newman remplace lui-même « \ » par « / », ce test-là est écrit en Node (7 vérifications)

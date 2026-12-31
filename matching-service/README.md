@@ -74,6 +74,7 @@ CRUD : `POST`, `GET`, `GET /:id`, `PUT /:id`, `DELETE /:id` sur `/api/posts` (fi
 | Règle / fonctionnalité | Endpoint |
 |---|---|
 | Toute publication est créée en `BROUILLON` ; impossible sur une correspondance `REJETÉ` (`409`) | `POST /api/posts` |
+| **Brouillon privé** : lisible seulement par son auteur, `MODERATOR` et `ADMIN` (`404` pour les autres, absent de leurs listes, même avec `?status=BROUILLON` ou `?q=`) | `GET /api/posts`, `GET /api/posts/:id`, `GET /api/posts/:id/comments` |
 | **Publication réservée** aux correspondances `CONFIRMÉ` ou `RESTITUÉ` (`409` sinon) | `PATCH /api/posts/:id/publish` |
 | **Archivage** ; une publication archivée ne peut plus être modifiée ni aimée (`409`) | `PATCH /api/posts/:id/archive` |
 | **J'aime / je n'aime plus** (bascule, un seul j'aime par utilisateur, publications `PUBLIÉ` uniquement) | `POST /api/posts/:id/like` |
@@ -354,11 +355,12 @@ Match — Métier, MatchFeedback — Métier, Match — Nouvelles API, Post (Ent
 Post — Commentaires) : **107 requêtes, 172 assertions**.
 
 Une deuxième collection, `postman/WinL9it-Matching-Service-Revue.postman_collection.json`, teste les corrections
-de la revue de code (**55 requêtes, 82 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
+de la revue de code (**68 requêtes, 103 assertions**) : paramètres d'URL refusés (`?status[$ne]=…` → 400), JSON
 mal formé (400) et corps trop gros (413), rejet automatique après modification ou suppression d'un avis, objets
 d'une correspondance confirmée non modifiables, aucune proposition sur un objet déjà confirmé, rôle vérifié aussi
 par le service (un USER : `403` sur PUT, PATCH /status, DELETE), création réservée (un USER : `403` sur
-`POST /api/matches` et `POST /auto`, même en aperçu). Même environnement,
+`POST /api/matches` et `POST /auto`, même en aperçu), brouillons privés (un visiteur ou un autre USER : `404`
+et rien dans les listes ; l'auteur et un MODERATOR les voient). Même environnement,
 sur 3004 ou via la gateway :
 
 ```bash

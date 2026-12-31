@@ -130,7 +130,7 @@
         "responses": { "201": { "description": "Créée" }, "400": { "description": "Données invalides" }, "404": { "description": "Correspondance introuvable" }, "409": { "description": "Correspondance rejetée" } }
       },
       "get": {
-        "tags": ["Posts"], "summary": "Lister les publications (filtres, recherche, pagination)",
+        "tags": ["Posts"], "summary": "Lister les publications (filtres, recherche, pagination)", "description": "Les brouillons (BROUILLON) ne sont listés que pour leur auteur, MODERATOR et ADMIN.",
         "parameters": [
           { "name": "matchId", "in": "query", "schema": { "type": "string" } },
           { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["BROUILLON", "PUBLIÉ", "ARCHIVÉ"] } },
@@ -145,7 +145,7 @@
     },
     "/api/posts/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "get": { "tags": ["Posts"], "summary": "Rechercher une publication par id (une publication PUBLIÉ compte une vue)", "responses": { "200": { "description": "Trouvée" }, "400": { "description": "Id invalide" }, "404": { "description": "Introuvable" } } },
+      "get": { "tags": ["Posts"], "summary": "Rechercher une publication par id (une publication PUBLIÉ compte une vue)", "responses": { "200": { "description": "Trouvée" }, "400": { "description": "Id invalide" }, "404": { "description": "Introuvable (ou brouillon d'un autre : seuls l'auteur, MODERATOR et ADMIN le voient)" } } },
       "put": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts"], "summary": "Modifier le titre, le contenu ou les tags",
         "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PostInput" } } } },
@@ -175,7 +175,7 @@
     },
     "/api/posts/{id}/comments": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "get": { "tags": ["Posts — Métier"], "summary": "Lister les commentaires d'une publication (du plus ancien au plus récent)", "responses": { "200": { "description": "Commentaires" }, "404": { "description": "Publication introuvable" } } },
+      "get": { "tags": ["Posts — Métier"], "summary": "Lister les commentaires d'une publication (du plus ancien au plus récent)", "responses": { "200": { "description": "Commentaires" }, "404": { "description": "Publication introuvable (ou brouillon d'un autre)" } } },
       "post": { "security": [{ "bearerAuth": [] }],
         "tags": ["Posts — Métier"], "summary": "Commenter une publication (PUBLIÉ uniquement ; anti-doublon)",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["authorId", "content"], "properties": { "authorId": { "type": "string", "example": "USER-001" }, "content": { "type": "string", "maxLength": 500, "example": "C'est peut-être ma carte !" } } } } } },

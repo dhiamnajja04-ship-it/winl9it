@@ -33,8 +33,8 @@ gateway` (les compteurs sont en mémoire), ou monter `LOGIN_LIMIT_MAX` dans `gat
 | Verification Service | `verification-service/postman/` | 153 |
 | Notification Service | `notification-service/postman/` | 75 |
 | Matching Service | `matching-service/postman/WinL9it-Matching-Service…` | 172 |
-| Corrections de la revue de code | `matching-service/postman/…-Revue…` | 82 |
-| Sécurité de la gateway (dossiers 1 à 5, 8) | `gateway/postman/` | 97 |
+| Corrections de la revue de code | `matching-service/postman/…-Revue…` | 103 |
+| Sécurité de la gateway (dossiers 1 à 5, 8) | `gateway/postman/` | 99 |
 | Chemins avec « \ » (newman ne sait pas les envoyer) | [`securite/antislash.test.js`](securite/antislash.test.js) | 7 |
 | **Parcours complet** | [`parcours/`](parcours/) | 58 |
 | Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 26 vérifications (dont « Annuler » n'envoie rien) |

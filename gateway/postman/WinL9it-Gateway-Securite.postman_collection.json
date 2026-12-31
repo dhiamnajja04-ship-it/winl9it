@@ -1421,7 +1421,27 @@
           }
         },
         {
-          "name": "La publication est intacte (titre et brouillon)",
+          "name": "Un visiteur (sans token) lit ce brouillon → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Message : Publication introuvable\", () => pm.expect(pm.response.json().message).to.include(\"introuvable\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gw}}/api/posts/{{ownPost}}"
+          }
+        },
+        {
+          "name": "La publication est intacte (titre et brouillon), lue par son auteur USER-001",
           "event": [
             {
               "listen": "test",
@@ -1440,7 +1460,12 @@
           ],
           "request": {
             "method": "GET",
-            "header": [],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER}}"
+              }
+            ],
             "url": "{{gw}}/api/posts/{{ownPost}}"
           }
         },

@@ -18,6 +18,27 @@ const forbidden = (res) =>
   res.status(403).json({ success: false, message: 'Action réservée à l\'auteur, à un modérateur ou à un administrateur' });
 
 /**
+ * Brouillons : une publication BROUILLON n'est lisible que par son auteur, un modérateur ou un administrateur.
+ * Un visiteur passé par la gateway (sans token) arrive avec X-User-Role: ANONYMOUS et sans X-User-Id.
+ * Sans aucun de ces en-têtes (service seul sur le port 3004), aucun contrôle.
+ */
+function canSeeDraft(req, authorId) {
+  const userId = req.get('X-User-Id');
+  const role = req.get('X-User-Role');
+  if (!userId && !role) return true;
+  return PRIVILEGED.includes(role) || (Boolean(userId) && userId === authorId);
+}
+
+/** Filtre MongoDB des brouillons visibles dans une liste (null : tous, sans restriction) */
+function visibleDrafts(req) {
+  const userId = req.get('X-User-Id');
+  const role = req.get('X-User-Role');
+  if ((!userId && !role) || PRIVILEGED.includes(role)) return null;
+  const notDraft = { status: { $ne: 'BROUILLON' } };
+  return userId ? { $or: [notDraft, { authorId: userId }] } : notDraft; // les autres, ou ses propres brouillons
+}
+
+/**
  * Middleware : route réservée aux modérateurs et administrateurs (403 sinon). La gateway le vérifie déjà ;
  * le service le revérifie, au cas où une requête passerait la gateway par un chemin inattendu.
  */
@@ -26,4 +47,4 @@ function requireModerator(req, res, next) {
   res.status(403).json({ success: false, message: `Action réservée aux rôles ${PRIVILEGED.join(', ')}` });
 }
 
-module.exports = { canManage, forbidden, requireModerator };
+module.exports = { canManage, forbidden, requireModerator, canSeeDraft, visibleDrafts };

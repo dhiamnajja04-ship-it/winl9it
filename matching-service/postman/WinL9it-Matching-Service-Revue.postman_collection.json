@@ -1661,6 +1661,450 @@
           }
         }
       ]
+    },
+    {
+      "name": "Sécurité — brouillons : auteur, MODERATOR, ADMIN seulement",
+      "item": [
+        {
+          "name": "Créer une correspondance (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"dr\", pm.response.json().data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/matches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lostItemId\": \"{{rv}}-DR-L\",\n  \"foundItemId\": \"{{rv}}-DR-F\",\n  \"category\": \"Autre\",\n  \"criteria\": {\n    \"categoryScore\": 100,\n    \"descriptionScore\": 60,\n    \"locationScore\": 60,\n    \"dateScore\": 60\n  },\n  \"notes\": \"Brouillons\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "USER-A écrit un brouillon → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('BROUILLON de USER-A', () => { pm.expect(body.data.status).to.eql('BROUILLON'); pm.expect(body.data.authorId).to.eql('USER-A'); });",
+                  "pm.collectionVariables.set(\"draft\", body.data._id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER-A}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-A"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"matchId\": \"{{dr}}\",\n  \"authorId\": \"USER-A\",\n  \"title\": \"Brouillon de USER-A\",\n  \"content\": \"Pas encore publié : visible par moi et la modération\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un visiteur lit le brouillon → 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove('Authorization'); // visiteur : sans token"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "ANONYMOUS"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts/{{draft}}"
+          }
+        },
+        {
+          "name": "USER-B (pas l'auteur) lit le brouillon → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER-B}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-B"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts/{{draft}}"
+          }
+        },
+        {
+          "name": "Un visiteur lit ses commentaires → 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove('Authorization'); // visiteur : sans token"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "ANONYMOUS"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts/{{draft}}/comments"
+          }
+        },
+        {
+          "name": "L'auteur (USER-A) lit son brouillon → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Son brouillon', () => pm.expect(body.data.title).to.eql('Brouillon de USER-A'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER-A}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-A"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts/{{draft}}"
+          }
+        },
+        {
+          "name": "Un MODERATOR lit le brouillon → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "MOD-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "MODERATOR"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts/{{draft}}"
+          }
+        },
+        {
+          "name": "Liste, visiteur : pas de brouillon",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove('Authorization'); // visiteur : sans token"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('0 brouillon(s) de {{dr}}', () => pm.expect(body.total).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "ANONYMOUS"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts?matchId={{dr}}"
+          }
+        },
+        {
+          "name": "Liste ?status=BROUILLON, visiteur : rien",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove('Authorization'); // visiteur : sans token"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('0 brouillon(s) de {{dr}}', () => pm.expect(body.total).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Role",
+                "value": "ANONYMOUS"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts?matchId={{dr}}&status=BROUILLON"
+          }
+        },
+        {
+          "name": "Liste ?q= (recherche), USER-B : rien",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('0 brouillon(s) de {{dr}}', () => pm.expect(body.total).to.eql(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER-B}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-B"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts?matchId={{dr}}&q=Brouillon"
+          }
+        },
+        {
+          "name": "Liste, l'auteur (USER-A) : son brouillon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('1 brouillon(s) de {{dr}}', () => pm.expect(body.total).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_USER-A}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "USER-A"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "USER"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts?matchId={{dr}}"
+          }
+        },
+        {
+          "name": "Liste, MODERATOR : le brouillon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('1 brouillon(s) de {{dr}}', () => pm.expect(body.total).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token_MODERATOR}}"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "MOD-001"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "MODERATOR"
+              }
+            ],
+            "url": "{{baseUrl}}/api/posts?matchId={{dr}}&status=BROUILLON"
+          }
+        },
+        {
+          "name": "Nettoyage : ADMIN supprime la correspondance (et le brouillon)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Statut 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('1 publication supprimée', () => pm.expect(body.data.postsSupprimes).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/matches/{{dr}}"
+          }
+        }
+      ]
     }
   ]
 }
