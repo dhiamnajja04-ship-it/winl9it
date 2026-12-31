@@ -9,14 +9,14 @@ perdus et retrouvés, prévient les deux personnes, puis un modérateur vérifie
 
 ## Équipe et services
 
-| Membre | Service | Dossier | Port | Base MongoDB | Entités | Fiche de révision |
-|---|---|---|---|---|---|---|
-| Adem Nekaies | User Service | [`user-service/`](user-service/) | 3001 | `winl9it_user_db` | User, Role | [adem](docs/fiches/adem-user-service.md) |
-| Feres Ajili | Lost Item Service | [`lost-item-service/`](lost-item-service/) | 3002 | `winl9it_lost_db` | LostItem, LostItemMedia | [feres](docs/fiches/feres-lost-item-service.md) |
-| Aymen Manai | Found Item Service | [`found-item-service/`](found-item-service/) | 3003 | `winl9it_found_db` | FoundItem, FoundItemMedia | [aymen](docs/fiches/aymen-found-item-service.md) |
-| Dhia Mnajja | Matching Service + API Gateway | [`matching-service/`](matching-service/), [`gateway/`](gateway/) | 3004, **3000** | `winl9it_matching_db` | Match, MatchFeedback, Post | [dhia](docs/fiches/dhia-matching-gateway.md) |
-| Yassine Ghali | Verification Service | [`verification-service/`](verification-service/) | 3005 | `winl9it_verification_db` | VerificationRequest, VerificationStatus | [yassine](docs/fiches/yassine-verification-service.md) |
-| (partagé) | Notification Service | [`notification-service/`](notification-service/) | 3006 | `winl9it_notification_db` | Notification | [commune](docs/fiches/commun-architecture.md) |
+| Membre | Service | Dossier | Branche | Port | Base MongoDB | Entités | Fiche de révision |
+|---|---|---|---|---|---|---|---|
+| Adem Nekaies | User Service | [`user-service/`](user-service/) | `user-service` | 3001 | `winl9it_user_db` | User, Role | [adem](docs/fiches/adem-user-service.md) |
+| Feres Ajili | Lost Item Service | [`lost-item-service/`](lost-item-service/) | `lost-item-service` | 3002 | `winl9it_lost_db` | LostItem, LostItemMedia | [feres](docs/fiches/feres-lost-item-service.md) |
+| Aymen Manai | Found Item Service | [`found-item-service/`](found-item-service/) | `found-item-service` | 3003 | `winl9it_found_db` | FoundItem, FoundItemMedia | [aymen](docs/fiches/aymen-found-item-service.md) |
+| Dhia Mnajja | Matching Service + API Gateway | [`matching-service/`](matching-service/), [`gateway/`](gateway/) | `matching-service` | 3004, **3000** | `winl9it_matching_db` | Match, MatchFeedback, Post | [dhia](docs/fiches/dhia-matching-gateway.md) |
+| Yassine Ghali | Verification Service | [`verification-service/`](verification-service/) | `verification-service` | 3005 | `winl9it_verification_db` | VerificationRequest, VerificationStatus, ReturnMessage, Presence | [yassine](docs/fiches/yassine-verification-service.md) |
+| (partagé) | Notification Service | [`notification-service/`](notification-service/) | `integration` | 3006 | `winl9it_notification_db` | Notification | [commune](docs/fiches/commun-architecture.md) |
 
 Documents : [contrats entre services](docs/CONTRATS.md) (routes, champs, rôles, événements) ·
 [scénario de démo (5 min)](docs/DEMO.md) · [fiches de révision](docs/fiches/) · [tests](tests/README.md).
@@ -136,6 +136,49 @@ npm run interface                                   # le parcours complet dans M
 | Interface dans Edge | 26 vérifications |
 | Interface sans navigateur (`node --test tests/controle/interface.test.js`) | 6 tests |
 
+## Travailler sur son service (chaque membre)
+
+| Membre | Dossier | Branche | Port | Base MongoDB | Entités |
+|---|---|---|---|---|---|
+| Adem Nekaies | `user-service/` | `user-service` | 3001 | `winl9it_user_db` | User, Role |
+| Feres Ajili | `lost-item-service/` | `lost-item-service` | 3002 | `winl9it_lost_db` | LostItem, LostItemMedia |
+| Aymen Manai | `found-item-service/` | `found-item-service` | 3003 | `winl9it_found_db` | FoundItem, FoundItemMedia |
+| Dhia Mnajja | `matching-service/`, `gateway/` | `matching-service` | 3004, 3000 | `winl9it_matching_db` | Match, MatchFeedback, Post |
+| Yassine Ghali | `verification-service/` | `verification-service` | 3005 | `winl9it_verification_db` | VerificationRequest, VerificationStatus, ReturnMessage, Presence |
+
+**Lancer** (à la racine, la pile tourne déjà : voir « Démarrer ») : reconstruire seulement son service après une modification.
+
+```bash
+docker compose up -d --build user-service          # ou lost-item-service, found-item-service, matching-service,
+                                                   #    verification-service, notification-service, gateway
+docker compose logs -f user-service                # ses journaux
+```
+
+**Tester** (à la racine, la pile lancée) : d'abord les tokens de test (valables 2 h), puis la collection de son service.
+
+```bash
+cd gateway && npm install && npm run token -- --postman && cd ..
+cd tests && npm install && cd ..                   # une fois : newman et playwright-core
+
+# Adem
+npx newman run user-service/postman/WinL9it-User-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
+# Feres
+npx newman run lost-item-service/postman/WinL9it-Lost-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
+# Aymen
+npx newman run found-item-service/postman/WinL9it-Found-Item-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
+# Dhia (Matching, puis la gateway : voir gateway/README.md pour les dossiers 429, 503, connexions ratées)
+npx newman run matching-service/postman/WinL9it-Matching-Service.postman_collection.json -e matching-service/postman/WinL9it-Local.postman_environment.json --env-var baseUrl=http://localhost:3000 -g gateway/postman/tokens.postman_globals.json
+# Yassine (demandes, puis rendez-vous et discussion)
+npx newman run verification-service/postman/WinL9it-Verification-Service.postman_collection.json -g gateway/postman/tokens.postman_globals.json
+npx newman run verification-service/postman/WinL9it-Discussion.postman_collection.json -g gateway/postman/tokens.postman_globals.json
+
+# Tout, avant une pull request :
+cd tests && npm run all && npm run interface && cd .. && node --test tests/controle/interface.test.js
+```
+
+⚠️ La collection User fait 7 connexions ratées exprès, et la gateway bloque après 10 en 15 minutes : pour la relancer
+tout de suite, `docker compose restart gateway`.
+
 ## User Service — Adem Nekaies
 
 Port **3001** · Base `winl9it_user_db` · Détails : [user-service/README.md](user-service/README.md)
@@ -196,6 +239,34 @@ la compare au détail secret, puis approuve ou refuse ; la décision part par Ra
 |---|---|---|
 | **VerificationRequest** | `/api/verifications` (token même pour lire) | Demandeur = auteur de l'objet perdu (vérifié en appelant matching et lost-item, adresses Consul ; `503` s'ils sont indisponibles) · une seule demande active par correspondance (index unique partiel) · `EN_ATTENTE` → `APPROUVÉE` / `REFUSÉE` (raison) → `RESTITUÉE` · jamais sa propre demande · deux décisions simultanées : une seule passe |
 | **VerificationStatus** | `/api/verifications/:id/history` | Historique : qui, quand, pourquoi |
+| **ReturnMessage** | `/api/verifications/:id/messages` | Un message de la discussion (1 à 500 caractères), lu ou non lu |
+| **Presence** | `/api/verifications/presence` | Dernière connexion d'une personne (« en ligne » = vue il y a moins de 45 s) |
+
+### Rendez-vous et discussion
+
+Quand un modérateur **approuve** une demande, il fixe un **rendez-vous de remise** ; le propriétaire et la personne qui
+a trouvé l'objet peuvent alors **discuter** dans le site, sans échanger leur téléphone ni leur e-mail.
+
+| Méthode | Route | Qui | Ce que ça fait |
+|---|---|---|---|
+| PATCH | `/api/verifications/:id/status` | MODERATOR, ADMIN | `APPROUVÉE` avec `{ returnPlace, returnAt }` : lieu (3 à 100 caractères) et date à venir, avec fuseau, les deux ensemble (`400` sinon). Facultatifs pour l'API, obligatoires dans l'interface |
+| POST | `/api/verifications/presence` | connecté | « Je suis là » : met à jour sa dernière connexion, renvoie `{ unread }` (messages non lus) |
+| GET | `/api/verifications/conversations` | connecté | Ses conversations : rendez-vous, dernier message, « en ligne » |
+| GET | `/api/verifications/:id/messages` | le propriétaire et la personne qui a trouvé l'objet ; MODERATOR, ADMIN en lecture | La conversation et ses 200 derniers messages |
+| POST | `/api/verifications/:id/messages` | le propriétaire et la personne qui a trouvé l'objet **seulement** | Écrire `{ text }` (1 à 500 caractères) |
+| PATCH | `/api/verifications/:id/messages/read` | les deux mêmes personnes | Marquer lus les messages reçus |
+
+- **Qui** : le propriétaire = le demandeur (`requesterId`) ; la personne qui a trouvé l'objet (`finderId`) = l'auteur de
+  l'annonce retrouvée, demandé au Found Item Service. Une autre personne : `403` ; MODERATOR et ADMIN lisent mais
+  n'écrivent jamais (`403`).
+- **Quand** : fermée avant l'approbation (`409`, sinon un faux propriétaire pourrait demander le détail secret),
+  ouverte quand la demande est `APPROUVÉE`, en lecture seule après `RESTITUÉE` (`409` pour écrire).
+- Les messages montrent un rôle (« Propriétaire », « Personne qui a trouvé l'objet »), jamais un nom, un e-mail ou un téléphone.
+- **Notifications** (par RabbitMQ, `verification.approved`) : « Demande approuvée » avec le rendez-vous au propriétaire,
+  « Remise de l'objet » (lieu et date) à la personne qui a trouvé l'objet.
+- **Interface** : le rendez-vous s'affiche dans « Demandes » (`#/demandes`) ; la discussion est dans « Messages »
+  (`#/messages`), qui redemande les nouveaux messages toutes les 3 s (pas de WebSocket).
+- Test : [`verification-service/postman/WinL9it-Discussion.postman_collection.json`](verification-service/postman/WinL9it-Discussion.postman_collection.json) (72 assertions).
 
 ## Notification Service (partagé)
 
@@ -245,9 +316,86 @@ Points connus, non corrigés pour la remise :
 | Après un `docker kill`, Docker relance l'instance : les 502 durent jusqu'à ce que Consul la revoie saine (10 s au plus) | `docker-compose.yml` | — |
 | Un service lancé avec `npm run dev` pendant que la pile Docker tourne rejoint la même file RabbitMQ et traite des messages avec sa base locale | `.env` de chaque service | arrêter la pile, ou mettre `RABBITMQ_URL=amqp://localhost:5699` |
 
+## Guide Git (pour l'équipe)
+
+Règle d'or : chacun travaille sur **sa branche** ; tout se rassemble dans `integration` par une **pull request** ;
+`main` ne reçoit que la version finale. Jamais de `git push --force`, jamais de push sur `main`, jamais de `.env`.
+
+**1. Cloner (une seule fois)**
+
+```bash
+git clone https://github.com/dhiamnajja04-ship-it/winl9it.git
+cd winl9it
+git config user.name "Prénom Nom"          # votre nom : il signe vos commits
+git config user.email "vous@exemple.com"   # l'e-mail de votre compte GitHub
+```
+
+**2. Aller sur sa branche**
+
+```bash
+git fetch origin
+git switch user-service        # Adem ; lost-item-service (Feres), found-item-service (Aymen),
+                               # verification-service (Yassine), matching-service (Dhia)
+git pull                       # les derniers commits de SA branche
+```
+
+**3. Récupérer `integration`** (le travail des autres), avant de commencer et avant une pull request
+
+```bash
+git fetch origin
+git merge origin/integration   # sur sa branche ; s'il y a un conflit : voir l'étape 7
+```
+
+**4. Committer**
+
+```bash
+git status                     # ce qui a changé
+git add user-service/src/controllers/user.controller.js      # ses fichiers, un par un (jamais .env ni node_modules)
+git commit -m "User Service : un ADMIN ne peut pas se supprimer"
+```
+
+**5. Pousser**
+
+```bash
+git push                       # la première fois sur une nouvelle branche : git push -u origin <branche>
+```
+
+**6. Pull request** (vers `integration`, jamais directement vers `main`)
+
+Sur GitHub : **Pull requests** → **New pull request** → *base* : `integration` ← *compare* : votre branche →
+**Create pull request**, avec ce qui change et le résultat des tests. Dhia la relit puis la fusionne.
+
+**7. Régler un conflit** (deux personnes ont changé les mêmes lignes)
+
+```bash
+git merge origin/integration   # Git annonce « CONFLICT (content): Merge conflict in <fichier> »
+git status                     # les fichiers en conflit sont « both modified »
+```
+
+Ouvrir chaque fichier : Git a mis les deux versions entre des repères.
+
+```text
+<<<<<<< HEAD
+votre version
+=======
+la version d'integration
+>>>>>>> origin/integration
+```
+
+Garder le bon code (souvent un peu des deux), **supprimer les trois lignes de repères**, relancer les tests, puis :
+
+```bash
+git add <fichier>
+git commit                     # termine la fusion
+git push
+```
+
+Perdu ? `git merge --abort` revient à l'état d'avant la fusion. Dans VS Code, les boutons « Accept Current »,
+« Accept Incoming », « Accept Both » au-dessus du conflit font la même chose.
+
 ## Organisation du dépôt
 
 - Chaque service a **son dossier**, son `README.md`, sa base, son port, son `.env.example` et sa collection Postman.
-- Branche de travail commune : `integration` ; `main` reçoit la version finale par une pull request validée.
+- Une branche par membre (voir « Travailler sur son service ») ; branche commune : `integration` ; `main` reçoit la version finale par une pull request validée.
 - Ne jamais committer `node_modules/` ni `.env` (déjà dans `.gitignore`) ; ne jamais faire `git push --force`.
 - Les règles et l'avancement sont dans [CLAUDE.md](CLAUDE.md).
