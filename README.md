@@ -130,7 +130,7 @@ npm run interface                                   # le parcours complet dans M
 | Matching Service (via 3000, et sur 3004 seul) | 172 |
 | Corrections de la revue de code (via 3000, et sur 3004 seul) | 82 |
 | Sécurité de la gateway (dossiers 1 à 5, 8) · 429 · connexions ratées (429) · 503 | 97 · 3 · 21 · 4 |
-| Chemins avec «  » (script Node) | 7 |
+| Chemins avec « \ » (script Node) | 7 |
 | **Parcours complet** (inscription → restitution) | 58 |
 | Interface dans Edge | 26 vérifications |
 

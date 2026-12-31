@@ -17,7 +17,7 @@ sans créer de compte. Les tests d'inscription et de connexion utilisent de vrai
 ## Tout lancer
 
 ```bash
-npm run all          # les 9 collections et le script des chemins avec «  », via http://localhost:3000, puis un tableau
+npm run all          # les 9 collections et le script des chemins avec « \ », via http://localhost:3000, puis un tableau
 npm run interface    # le parcours complet dans Microsoft Edge (captures dans interface/captures/)
 ```
 
@@ -35,7 +35,7 @@ gateway` (les compteurs sont en mémoire), ou monter `LOGIN_LIMIT_MAX` dans `gat
 | Matching Service | `matching-service/postman/WinL9it-Matching-Service…` | 172 |
 | Corrections de la revue de code | `matching-service/postman/…-Revue…` | 82 |
 | Sécurité de la gateway (dossiers 1 à 5, 8) | `gateway/postman/` | 97 |
-| Chemins avec «  » (newman ne sait pas les envoyer) | [`securite/antislash.test.js`](securite/antislash.test.js) | 7 |
+| Chemins avec « \ » (newman ne sait pas les envoyer) | [`securite/antislash.test.js`](securite/antislash.test.js) | 7 |
 | **Parcours complet** | [`parcours/`](parcours/) | 58 |
 | Interface (Edge) | [`interface/interface.test.js`](interface/interface.test.js) | 26 vérifications (dont « Annuler » n'envoie rien) |
 
