@@ -65,7 +65,7 @@ Pièges Windows : curl de Git Bash abîme les accents dans `-d` (utiliser node `
 | 7 bis | Clone propre de `b0b2f87` en suivant le README : 982 assertions, 0 échec ; Edge 24/24 | ✅ |
 | 8 | Revue de sécurité, 8 points (un test avant chaque correction, un commit par point) : 1372 assertions, 0 échec ; Edge 26/26 ; 429, connexions ratées, 503 | ✅ |
 | 9 | Ajouts (rendez-vous, discussion, nouvelle interface, IA) : patch `ajouts-complets.patch` appliqué ; IA éteinte : 1169 assertions, 0 échec ; Edge 26/26 ; `npm run ia` 6/6 ; contrôle interface 6/6 | ✅ |
-| 10 | IA : `ia:telecharger`, `ia:mesure`, réglage de `AI_MIN_SIMILARITY` | ⏳ |
+| 10 | IA : modèle téléchargé (volume `ia_modeles`) ; `ia:mesure` : sans IA 5/10, avec IA 9/10 (minimum 60) mais aucun minimum ne sépare les 10 paires (vraie la plus basse 37, fausse la plus haute 57) → **`AI_MATCHING=off`** | ✅ éteinte |
 
 Pile Docker : consul, mongo, mongo-matching, rabbitmq, user, lost-item, found-item, verification, notification, matching, gateway.
 
@@ -94,7 +94,7 @@ les points demandés ; le point 4 est testé dans Edge, `tests/interface/interfa
 
 ## Reprendre ici : ce qui reste
 
-**Phase 10 — IA** : à la racine, `docker compose run --rm --no-deps matching-service npm run ia:telecharger`, puis
+**IA (faite le 31/12, restée éteinte)** : pour refaire la mesure, à la racine, `docker compose run --rm --no-deps matching-service npm run ia:telecharger`, puis
 `… npm run ia:mesure` ; si un minimum est conseillé : `AI_MATCHING=on` et `AI_MIN_SIMILARITY=<valeur>` dans le `.env` racine,
 relancer matching-service, `/health` doit afficher `"ia":"prête"`, relancer `npm run all`. Mesure mauvaise ou test rouge :
 `AI_MATCHING=off`. Demander avant `node demo/seed-demo.js --reset`. Pas de pull request sans accord.
